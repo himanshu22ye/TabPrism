@@ -1,0 +1,6 @@
+dataset_id,name,version,target,group_id,tabpfn_overlap,rows,features,missing,status,reason,checksum,class_counts,fold_sizes
+31,credit-g,1,class,credit-g,possible,1000,20,0,eligible,,bb0ff5e6732d536f173f8a18157fdd59cffbd8cad276bb64827d1156a5e1efe0,"{""good"": 700, ""bad"": 300}","[334, 333, 333]"
+1464,blood-transfusion-service-center,1,Class,blood-transfusion-service-center,possible,748,4,0,eligible,,1066a31e727a7a8eca5593815f7804590804db8505f9999b6d3a025b0659f978,"{""1"": 570, ""2"": 178}","[250, 249, 249]"
+334,monks-problems-2,1,class,monks-problems-2,possible,601,6,0,eligible,,84f23f270862f85783f9af7b2e4cbde790397036669e3d874ec3b9f78a209d22,"{""0"": 395, ""1"": 206}","[201, 200, 200]"
+50,tic-tac-toe,1,Class,tic-tac-toe,possible,958,9,0,eligible,,df158e869a68ac0517cd261c109fe6c32cc0eeec4109fe93823487e0537796d3,"{""positive"": 626, ""negative"": 332}","[320, 319, 319]"
+23,cmc,1,Contraceptive_method_used,cmc,possible,1473,9,0,eligible,,7413b4bfab0641058d3aaf456647bb388b4ee32ea0e9ce3fb22f2cb1389a7d2b,"{""1"": 629, ""3"": 511, ""2"": 333}","[491, 491, 491]"

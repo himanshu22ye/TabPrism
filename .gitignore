@@ -1,0 +1,25 @@
+# Local environments and editor settings
+/tabenv/
+/.venv/
+/venv/
+/.vscode/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Local datasets and benchmark artifacts
+/data/
+/results/runs/
+/results/*.parquet
+*.ckpt
+*.pt
+*.joblib

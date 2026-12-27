@@ -1,0 +1,276 @@
+# PROJECT_PLAN.md — Compute-Aware TabPFN Model Selector
+
+## 1. Objective
+
+Build a meta-learning system that recommends suitable ML algorithms for a new labeled tabular classification dataset under a specified time budget and available hardware.
+
+Rather than manually trying every algorithm on every new dataset, benchmark candidate models on a collection of historical datasets, learn the relationship between dataset characteristics and model performance, and use that knowledge to recommend candidates for unseen datasets.
+
+TabPFN is one pretrained candidate, not a model that this project trains from scratch. The model selector is a separate meta-learning system.
+
+**Input:** Labeled CSV, target column, time budget (seconds), GPU availability.
+**Output:** Up to three eligible candidates, estimated balanced accuracy, estimated benchmark-fold runtime, hardware profile, and a short reason for the recommendation. If no model is estimated to meet the constraints, return a reason rather than forcing a recommendation.
+
+## 2. Scope and success criteria
+
+- Target timeline: 10–15 days; prioritize a reproducible experimental MVP.
+- Start with 5 pilot datasets, expand to 30–40 datasets if measured compute permits. 80 datasets is an expansion target, not a promised result.
+- Support binary and multiclass tabular classification; exclude regression, time-series and tasks requiring grouped row-level validation from the first release.
+- Candidate models: Logistic Regression, Random Forest, CatBoost, LightGBM, XGBoost, and TabPFN.
+- Primary metric: balanced accuracy; optional binary ROC-AUC as a secondary metric.
+- Fixed seed: 42. Use 3 shared stratified folds per dataset. Pin configurations and package versions before the main benchmark.
+- Evaluate the selector on unseen dataset groups and compare it with a fixed best-model baseline without leakage.
+- Finish with measured results, reproducible code, README and a working recommendation demo. A CLI demo is sufficient for the 10-day MVP; add the FastAPI demo and charts by day 15 if feasible.
+
+| Datasets | Models | Folds | Planned attempts |
+|---:|---:|---:|---:|
+| 5 | 6 | 3 | 90 |
+| 30 | 6 | 3 | 540 |
+| 40 | 6 | 3 | 720 |
+| 80 | 6 | 3 | 1,440 |
+
+These are planned attempts, not completed results. Forty datasets supply only forty independent dataset profiles (fewer independent groups if near-duplicates exist); folds and candidate rows do not multiply the independent evidence for the selector.
+
+## 3. Architecture and data flow
+
+```mermaid
+flowchart TD
+    A[OpenML datasets] --> B[Curate dataset manifest and save shared folds]
+    B --> C[CPU model benchmarks]
+    B --> D[TabPFN Colab GPU benchmarks]
+    B --> E[Extract dataset meta-features]
+    C --> F[Merge benchmark records]
+    D --> F
+    F --> G[Aggregate dataset-model outcomes]
+    E --> H[Build selector meta-dataset]
+    G --> H
+    H --> I[Fit nearest-neighbor selector and baselines]
+    I --> J[Grouped held-out evaluation]
+    I --> K[Save final selector artifacts]
+    L[New labeled CSV and compute budget] --> M[Extract same meta-features]
+    M --> N[Estimate score and runtime, filter and rank]
+    K --> N
+    N --> O[CLI or FastAPI recommendations]
+```
+
+There are two distinct kinds of evaluation: row-level folds measure candidate performance; dataset-group-level holdouts measure generalization of the selector. Do not mix the two.
+
+## 4. Tools and execution environment
+
+| Work | Environment | Tools |
+|---|---|---|
+| Coding, orchestration and Git | Laptop / VS Code + Codex | Python, Conda, Git |
+| Dataset collection, folds and profiling | Laptop | OpenML via scikit-learn, pandas, NumPy |
+| Classical model training | Laptop CPU | scikit-learn, CatBoost, LightGBM, XGBoost |
+| TabPFN benchmark | Colab GPU | PyTorch, compatible pinned TabPFN checkpoint |
+| Merge, selector training and evaluation | Laptop | pandas, PyArrow/Parquet, scikit-learn, Matplotlib |
+| Demo | Laptop | CLI, then FastAPI/Uvicorn |
+| GPU result persistence | Drive or other durable storage | Per-fold result shards and manifests |
+
+Use the existing Conda environment if suitable; Python 3.11 is the proposed compatibility starting point if a new environment is needed. Verify imports and pin actual working versions, including a separate GPU dependency record. Do not install globally. Use one CPU job at a time with limited model threads, then adjust only after observing CPU/RAM usage. Use Colab only after the local runner and pilot split files work. Check TabPFN checkpoint access, license, input limits and compatibility before GPU runs. Never store access tokens in code or Git.
+
+## 5. Repository structure
+
+Start with an empty project directory containing only the planning files. The tree below is the intended structure after implementation; create each file only when its phase requires it.
+
+```text
+meta_tabfn/
+├── AGENTS.md
+├── PROJECT_PLAN.md
+├── README.md
+├── requirements.txt
+├── .gitignore
+├── data_preparation.py
+├── benchmark.py
+├── meta_features.py
+├── selector.py
+├── evaluate.py
+├── api.py
+├── configs/
+│   └── datasets.csv
+├── notebooks/
+│   ├── tabpfn_colab.ipynb
+│   └── results.ipynb
+├── data/
+│   └── splits/
+├── results/
+│   └── runs/
+└── tests/
+```
+
+Keep reusable logic in Python scripts. Notebooks are for Colab launch and exploration, not duplicate implementations. Keep dataset caches, bulk results, credentials, temporary files and environment folders out of Git. Commit small manifests, dependency records, selected result tables/figures and code. Do not reorganize working files purely to match this example.
+
+## 6. Implementation roadmap
+
+All phases and tasks below are planned, starting from a blank project. No implementation, dataset download, benchmark or experiment is assumed to have been completed. Mark tasks complete only after verifying them.
+
+### Phase 0 — Project setup (start of Day 1, laptop)
+
+- [ ] Create a project folder, open it in VS Code and attach it as the primary local Codex project.
+- [x] Place AGENTS.md and this plan in the project root; initialize Git and create a .gitignore for datasets, virtual environments, secrets, caches and bulky artifacts.
+- [x] Activate an existing compatible Conda environment or create a dedicated one. Start with Python 3.11 if creating a new environment; verify compatibility with chosen packages.
+- [x] Install only foundational dependencies needed now. Add CPU and GPU packages in their respective benchmark phases, not all at once.
+- [x] Create a minimal README with the objective and setup commands. Record the exact working dependency versions.
+
+Example initial commands (PowerShell, adjust environment name if necessary):
+
+```powershell
+conda create -n tfm-selector python=3.11 -y
+conda activate tfm-selector
+python -m pip install pandas numpy scikit-learn pyarrow
+python -c "import pandas, numpy, sklearn, pyarrow; print('Imports OK')"
+git init
+```
+
+Skip environment creation if reusing a compatible environment. Do not run package installation globally.
+
+Deliverables: initialized project folder, working local environment, .gitignore, README.md and initial dependency record.
+Acceptance: Python imports succeed in the intended environment; Git status shows the correct project, with no secrets or datasets tracked.
+
+### Phase 1 — Data preparation and benchmark design (Days 1–2, laptop)
+
+- [x] Implement data_preparation.py from scratch. Accept OpenML dataset IDs as command-line arguments and default to dataset ID 31. Fetch each dataset, separate features and labels, attach stable row IDs, and cache the prepared inputs with a manifest.
+- [x] Implement StratifiedKFold(n_splits=3, shuffle=True, random_state=42); write a row_id and validation_fold CSV for every accepted dataset. Do not fit model-specific feature transformations here.
+- [x] Smoke-test with OpenML ID 31, then try pilot IDs 31, 1464, 334, 50 and 23. Verify their availability and eligibility rather than assuming every ID will work. Document exclusions and choose replacements by predeclared dataset eligibility, not model performance.
+- [x] Confirm each dataset can be loaded and its saved row IDs reproduce the same folds on a second run. Example commands after implementation: python data_preparation.py 31 and python data_preparation.py 31 1464 334 50 23.
+- [x] Inspect shapes, labels, missingness, class counts and fold sizes; reject tasks without sufficient examples per class or requiring non-stratified splits.
+- [x] Record dataset ID/version, target, dimensions, group ID, eligibility/exclusion reason, checksum, and known/possible TabPFN benchmark overlap.
+- [x] Save stable row order, frozen subset if necessary, and shared fold CSV with row_id and validation_fold (0, 1, 2). For fold k, train on the other two folds.
+- [x] Document primary metric, timed workload, fixed configurations and candidate size/device rules.
+- [ ] Determine final cohort size from pilot throughput; freeze before main runs.
+
+Deliverables: data_preparation.py, configs/datasets.csv, data/splits/ and prepared dataset cache.
+Acceptance: all 5 pilot datasets have matching row IDs, reproducible disjoint folds covering every row once, and valid target distributions; exclusions are documented.
+
+### Phase 2 — CPU benchmark runner (Days 3–4, laptop)
+
+- [ ] Install CPU dependencies in the project environment (python -m pip install catboost lightgbm xgboost). Verify imports and pin the compatible working versions before the main grid.
+- [ ] Build benchmark.py for Logistic Regression on one fold of dataset 31, then all three folds; repeat for Random Forest.
+- [ ] Add CatBoost, LightGBM and XGBoost with simple documented family-specific preprocessing and fixed model parameters.
+- [ ] Fit imputation, encoding and scaling only on each training fold. Include preprocessing in timing. Record actual device and thread limit. Use a consistent machine and timing method. For Logistic Regression impute, encode categories and scale numerics; Random Forest does not need scaling. Use documented native categorical handling or training-fitted encoding for boosting models.
+- [ ] Save one result per dataset–model–fold with an atomic write. Resume from completed valid keys using dataset checksum and configuration ID; preserve explicit failures or unsupported runs.
+- [ ] Run the 75 planned CPU pilot attempts and measure throughput.
+
+Deliverables: benchmark.py, result shards, CPU pilot report.
+Acceptance: 75 pilot keys accounted for, including failures; scores/times valid when successful; restart does not duplicate completed runs; one fold can be reproduced.
+
+### Phase 3 — TabPFN GPU pilot (Days 5–6, Colab)
+
+- [ ] Create a thin GPU notebook that uses the same benchmark runner and a known code commit. Enable a GPU runtime, run nvidia-smi and check torch.cuda.is_available() before the benchmark.
+- [ ] Pin the compatible checkpoint and dependencies; check licenses and supported input sizes.
+- [ ] Transfer the exact prepared inputs, manifest and fold files; compare checksums. Run one fold, then 15 planned TabPFN pilot attempts.
+- [ ] Synchronize GPU timing; record GPU model and relevant configuration. Persist result shards to durable storage and verify resumability.
+- [ ] Use pilot throughput to finalize eligible main cohort and budget scenarios. Avoid choosing datasets based on which model won.
+
+Deliverables: notebooks/tabpfn_colab.ipynb, GPU dependency record, GPU result shards.
+Acceptance: same schema as CPU runs, matching splits/checksums, durable results and measured device-specific timing; record unsupported or failed runs.
+
+### Phase 4 — Main benchmark and meta-dataset (Days 7–9, laptop + Colab)
+
+- [ ] Freeze the final cohort (30–40 datasets total including reusable pilot records where configurations match). Extend the Phase 1 collection script to prepare every eligible dataset and verify its fold file before benchmarking. Run five CPU models locally and TabPFN on Colab; track failures and resume in batches. Count reused pilot records only once and exclude design/pilot groups from headline evaluation.
+- [ ] Implement meta_features.py: row count, feature count, missing-value share, categorical share, cardinality summaries, class count and minority-class share. Use the same deterministic method for training and serving.
+- [ ] Merge completed and failed runs, validate expected keys, and create aggregate model outcomes only when all three folds succeed. Do not silently discard incomplete candidates; report coverage.
+- [ ] Assemble a dataset–candidate table joining dataset profiles to candidate score, time and eligibility outcomes.
+- [ ] Check duplicates, missing keys, invalid scores, inconsistent hardware/configuration and split mismatches.
+
+Deliverables: runs.parquet, meta_features.parquet, model_summary.parquet, selector_dataset.parquet.
+Acceptance: meta-dataset reconstructs from raw run shards; all expected run keys accounted for; joins have no duplicated dataset–candidate pairs.
+
+### Phase 5 — Meta-learning and held-out evaluation (Days 10–12, laptop)
+
+- [ ] Load the selector dataset and define the training inputs (dataset profile) and prediction targets (per-candidate mean balanced accuracy and median fold time). Fix the nearest-neighbor configuration and eligibility rules using only pilot outcomes before headline evaluation.
+- [ ] Implement a nearest-neighbor selector: scale meta-features using training groups only; use up to five comparable training datasets with complete candidate outcomes. Predict mean score and median runtime for each candidate. Leave unsupported candidates or candidates lacking evidence unranked.
+- [ ] Filter by input size, device availability and predicted time (including profiling/recommendation overhead), then rank eligible models by predicted balanced accuracy. Return reasons when no candidate fits.
+- [ ] Define CPU-only and GPU-available budget scenarios from the pilot. Use device-specific timing; do not imply runtime transfers to arbitrary hardware.
+- [ ] Evaluate with leave-one-dataset-group-out validation; keep near-duplicate datasets together. Exclude design/pilot datasets from headline evaluation. Fit scalers and select baselines only on training groups.
+- [ ] Compare against Single Best (fixed candidate chosen from training groups for each budget), Always TabPFN where GPU eligible, and the measured feasible oracle as an upper reference.
+- [ ] Report observed regret, budget violations, coverage, failures, abstentions and cases without a feasible oracle. Compare common feasible datasets as well as coverage. Never claim improvement unless supported.
+- [ ] Save the evaluated configuration and refit the deployable selector on eligible historical benchmark data after evaluation; keep held-out evaluation results separate from final artifacts.
+
+Deliverables: selector.py, evaluate.py, selector artifacts, evaluation tables.
+Acceptance: complete grouped evaluation without leakage; comparison against baseline under CPU/GPU scenarios; measured regret and coverage with dataset counts. Negative results are valid.
+
+### Phase 6 — Demo, documentation and reproducibility (Days 13–15, laptop)
+
+- [ ] Provide a CLI recommendation on a new labeled CSV; if time permits implement POST /recommend using FastAPI with CSV, target column, time budget and GPU flag.
+- [ ] Validate invalid targets, missing labels, unsupported inputs and nonpositive budgets. Do not train candidate models inside the recommendation endpoint.
+- [ ] Return ranked candidates, estimated balanced accuracy, benchmark-fold time, device details and optional explanation; test no feasible candidate case.
+- [ ] Create score/time and regret/coverage visualizations with hardware labels and dataset counts in notebooks/results.ipynb.
+- [ ] Document setup, pinned versions, exact cohort, actual run counts, measured metrics, API/CLI usage, architecture, assumptions and limitations in README.md.
+- [ ] Reproduce one CPU model across three folds from a clean environment; run recommendation smoke tests. Use only measured results in resume claims.
+
+Deliverables: CLI and optional api.py, README, plots, selected evaluation outputs.
+Acceptance: one reproducible benchmark plus valid and invalid recommendation demo requests; documentation explains how to repeat the workflow.
+
+## 7. Data contracts and leakage prevention
+
+| Artifact | Grain | Key fields |
+|---|---|---|
+| Dataset manifest | One frozen dataset | dataset_id, version, target, group_id, checksum, eligibility, overlap flag |
+| Fold file | One prepared row | row_id, validation_fold |
+| Run records | One dataset/model/fold/config/device attempt (one final record per logical key) | dataset_id, checksum, model, fold, config_id, score, fit_s, predict_s, n_validation, hardware, status, error |
+| Meta-features | One dataset | dataset_id, size, feature and class statistics |
+| Model summary | One dataset-model-config-device | mean balanced_accuracy, median total fold time, completed_folds, status |
+| Selector dataset | One dataset and candidate for its chosen fixed profile | features, score target, time target, candidate, availability |
+| Evaluation record | One held-out dataset and budget scenario | recommendation, actual score/time, oracle, regret, compliance, outcome |
+
+Use median(fit_s + predict_s) across the three folds as runtime target, including preprocessing; model performance is the mean balanced accuracy. Record hardware and prediction workload. Predictions describe roughly 2/3 training rows and 1/3 validation rows, not full-dataset training time. Do not report peak memory unless consistently measured. Do not use validation outcomes as input features or feed held-out groups into scaling, selector fitting, tuning or baseline choice. Profile the full labeled input dataset consistently for the meta-task; it is not a preprocessing transformation fitted for candidate predictions.
+
+Definition: regret = measured feasible oracle balanced accuracy minus actual balanced accuracy of a feasible recommendation. Report regret on feasible cases along with coverage/violations, rather than assigning zero regret to failures. Device/profile restrictions and measured overhead must be handled consistently in feasibility rules.
+
+## 8. Scheduling and scope control
+
+| Days | Milestone | Gate |
+|---|---|---|
+| Start of day 1 | Environment and repository | Verified imports and Git setup |
+| 1–2 | Data and splits | Five validated pilot datasets |
+| 3–4 | CPU pilot | Runner and resume behavior verified |
+| 5–6 | GPU pilot | Matched splits and durable GPU records |
+| 7–9 | Main grid and meta-dataset | Frozen cohort; expected keys accounted for |
+| 10–12 | Selector evaluation | Held-out comparisons and honest metrics |
+| 13–15 | Demo and documentation | Clean reproduction and smoke tests |
+
+If only 10 days are available, scale the cohort based on pilot estimates and prioritize grouped evaluation and CLI. Do not trade methodological correctness for dataset count. If free GPU access fails, report partial classical benchmark results and pending TabPFN work, not a completed comparison.
+
+Defer until the MVP is verified: 80 datasets, extra foundation models, advanced meta-features/landmarkers, hyperparameter tuning, learned regressors beyond nearest neighbors, SHAP, MLflow, Docker, PostgreSQL, Streamlit or another frontend. These are optional extensions, not planned MVP dependencies.
+
+## 9. Working with Codex
+
+- AGENTS.md contains standing coding preferences; this file contains project scope, tasks and acceptance criteria.
+- Read the relevant files before a phase. Explain the approach and implement only the requested phase, not the entire roadmap.
+- Keep the code simple. Do not introduce unnecessary classes, services, frameworks, or files. Confirm major changes and new substantial dependencies.
+- Run the smallest meaningful validation first. Record actual commands and results below. Do not mark a task complete without evidence.
+- After review, update only the relevant checklist items and progress entry. Leave remaining work unchecked. Do not commit/push unless requested.
+- Start each new chat by pointing to AGENTS.md, this plan, and the current phase.
+
+Suggested first implementation request:
+"Read AGENTS.md and PROJECT_PLAN.md. Start with Phase 0 only. Inspect the project folder and propose the minimal environment and repository setup. Do not create Phase 1 code yet. After setup, report verification results and wait for approval to begin Phase 1."
+
+## 10. End-to-end execution order
+
+1. Set up the local environment and repository (Phase 0).
+2. Prepare pilot datasets and split files (Phase 1).
+3. Run the local CPU pilot (Phase 2).
+4. Run the GPU pilot on Colab and persist the results (Phase 3).
+5. Freeze the main cohort, prepare any remaining datasets and execute the CPU/GPU grid; merge all run records and build meta-features (Phase 4).
+6. Fit and evaluate the selector on held-out dataset groups; save deployable artifacts only after evaluation (Phase 5).
+7. Launch the local demo, create charts, verify reproducibility and finish documentation (Phase 6).
+
+Use this sequence as the dependency order. Do not advance to a later phase before the previous acceptance gate has been met or a limitation has been explicitly documented and approved.
+
+## 11. Progress log
+
+| Date | Phase | Status / evidence | Next action |
+|---|---|---|---|
+| Initial | 0 | Not started; no work or results assumed. | Set up the repository and environment. |
+| 2026-12-27 | 0 | Partial. Python 3.13.12 in tabenv. Added README, requirements and ignore rules. Temporary git check-ignore passed. Project git init denied. pip install failed on PyPI DNS and all four imports failed. | Initialize Git, install dependencies, verify imports and status, then pin versions. |
+| 2026-12-27 | 0 | Git status, git ls-files and git check-ignore passed. Python 3.13.12 in tabenv passed four imports, pip check and offline pip install --dry-run -r requirements.txt. Direct versions pinned. | Confirm VS Code workspace. Windows Application Control blocked pyarrow.parquet during an additional write test. Recheck before Parquet use. |
+| 2026-12-27 | 0 | Acceptance checks passed in tabenv. PyArrow 20.0.0 pinned after successful pandas Parquet write/read with frame equality. pip check, git status, git ls-files and git check-ignore passed. | Phase 1 pending. |
+| 2026-12-27 | 1 | Partial. python phase1_data.py and python phase1_data.py 31 verified credit-g (1000 rows, 20 features, folds 334/333/333). Two offline tests passed with scikit-learn 1.7.2. Pilot batch encountered DNS failures for remaining IDs in Codex. | Verify python phase1_data.py 31 1464 334 50 23 twice. |
+| 2026-12-27 | 1 | python phase1_data.py 31 1464 334 50 23 reproduced 15 folds across 4,780 rows. All 11 hashes unchanged, row IDs disjoint, class counts balanced across folds, 3 tests passed. | Review repeated feature-label patterns across folds (1464, 334, 23) before benchmarking. Cohort size awaits timings. |
+
+Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
+
+## Reference
+
+Adapted from the existing TabPFN_Model_Selector_Build_Guide.md. The first release follows its latest six-phase scope, balanced accuracy, 5-dataset pilot, 30–40 dataset target, nearest-neighbor selector and laptop/Colab split. This is a from-scratch development plan; all implementation and experimental work is pending.
