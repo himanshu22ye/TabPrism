@@ -152,12 +152,12 @@ Acceptance: all 5 pilot datasets have matching row IDs, reproducible disjoint fo
 
 ### Phase 2 — CPU benchmark runner (Days 3–4, laptop)
 
-- [ ] Install CPU dependencies in the project environment (python -m pip install catboost lightgbm xgboost). Verify imports and pin the compatible working versions before the main grid.
-- [ ] Build benchmark.py for Logistic Regression on one fold of dataset 31, then all three folds; repeat for Random Forest.
-- [ ] Add CatBoost, LightGBM and XGBoost with simple documented family-specific preprocessing and fixed model parameters.
-- [ ] Fit imputation, encoding and scaling only on each training fold. Include preprocessing in timing. Record actual device and thread limit. Use a consistent machine and timing method. For Logistic Regression impute, encode categories and scale numerics; Random Forest does not need scaling. Use documented native categorical handling or training-fitted encoding for boosting models.
-- [ ] Save one result per dataset–model–fold with an atomic write. Resume from completed valid keys using dataset checksum and configuration ID; preserve explicit failures or unsupported runs.
-- [ ] Run the 75 planned CPU pilot attempts and measure throughput.
+- [x] Install CPU dependencies in the project environment (python -m pip install catboost lightgbm xgboost). Verify imports and pin the compatible working versions before the main grid.
+- [x] Build benchmark.py for Logistic Regression on one fold of dataset 31, then all three folds; repeat for Random Forest.
+- [x] Add CatBoost, LightGBM and XGBoost with simple documented family-specific preprocessing and fixed model parameters.
+- [x] Fit imputation, encoding and scaling only on each training fold. Include preprocessing in timing. Record actual device and thread limit. Use a consistent machine and timing method. For Logistic Regression impute, encode categories and scale numerics; Random Forest does not need scaling. Use documented native categorical handling or training-fitted encoding for boosting models.
+- [x] Save one result per dataset–model–fold with an atomic write. Resume from completed valid keys using dataset checksum and configuration ID; preserve explicit failures or unsupported runs.
+- [x] Run the 75 planned CPU pilot attempts and measure throughput.
 
 Deliverables: benchmark.py, result shards, CPU pilot report.
 Acceptance: 75 pilot keys accounted for, including failures; scores/times valid when successful; restart does not duplicate completed runs; one fold can be reproduced.
@@ -279,6 +279,9 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-27 | 1 | Two cached runs of data_preparation.main() with IDs 31 1464 334 50 23 preserved all 11 files byte-for-byte. Verified row IDs, class counts, missingness and 15 folds. All 3 unit tests passed. | Review 49, 111 and 30 distinct cross-fold feature-label patterns for IDs 1464, 334 and 23 respectively. |
 | 2026-12-27 | 1 | Reviewed UCI sources and cached rows. ID 334 distinct-case dry run reproduced folds of 144 each, with class counts 97/47, 97/47 and 96/48. | Await subset decision. Frozen files unchanged. |
 | 2026-12-27 | 1 | Approved ID 334 correction verified. Two cached runs of python data_preparation.py 31 1464 334 50 23 reproduced 15 folds across 4,611 rows. Four tests passed. | Final cohort size awaits pilot timings. |
+| 2026-12-27 | 2 | Partial. python benchmark.py accounted for 75 CPU keys (30 scored, 45 unsupported). Restart skipped 75. ID 31 logistic fold 0 reproduced exactly. See results/cpu_pilot.md. | PyPI DNS blocked installation. Verify and pin boosting packages, then rerun the pilot. |
+| 2026-12-27 | 2 | 60 valid scores. CatBoost and LightGBM verified and pinned. Restart skipped 75 keys. Six tests passed including retry behavior. | XGBoost 3.5.0 DLL blocked by Windows policy (4551). Verify an approved build, retry 15 failed folds and pin. |
+| 2026-12-27 | 2 | Complete. XGBoost 3.0.5 imported and pinned. All 75 current runs scored with valid timings. python benchmark.py --retry-failed skipped 75. Six tests passed. | Phase 2 verified. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 
