@@ -131,9 +131,11 @@ Acceptance: Python imports succeed in the intended environment; Git status shows
 
 - [x] Implement data_preparation.py from scratch. Accept OpenML dataset IDs as command-line arguments and default to dataset ID 31. Fetch each dataset, separate features and labels, attach stable row IDs, and cache the prepared inputs with a manifest.
 - [x] Implement StratifiedKFold(n_splits=3, shuffle=True, random_state=42); write a row_id and validation_fold CSV for every accepted dataset. Do not fit model-specific feature transformations here.
-- [x] Smoke-test with OpenML ID 31, then try pilot IDs 31, 1464, 334, 50 and 23. Verify their availability and eligibility rather than assuming every ID will work. Document exclusions and choose replacements by predeclared dataset eligibility, not model performance.
+- [x] Smoke-test with OpenML ID 31, then try pilot IDs 31, 1464, 334, 50 and 23. All five loaded and passed the implemented label and feature checks. No exclusions or replacements.
 - [x] Confirm each dataset can be loaded and its saved row IDs reproduce the same folds on a second run. Example commands after implementation: python data_preparation.py 31 and python data_preparation.py 31 1464 334 50 23.
-- [x] Inspect shapes, labels, missingness, class counts and fold sizes; reject tasks without sufficient examples per class or requiring non-stratified splits.
+- [x] Inspect shapes, labels, missingness, class counts and fold sizes; reject tasks without sufficient examples per class.
+- [x] Review source documentation and repeated patterns for all five pilots. See the data review below.
+- [x] Resolve ID 334 with the approved distinct-case subset and verify regenerated folds.
 - [x] Record dataset ID/version, target, dimensions, group ID, eligibility/exclusion reason, checksum, and known/possible TabPFN benchmark overlap.
 - [x] Save stable row order, frozen subset if necessary, and shared fold CSV with row_id and validation_fold (0, 1, 2). For fold k, train on the other two folds.
 - [x] Document primary metric, timed workload, fixed configurations and candidate size/device rules.
@@ -141,6 +143,12 @@ Acceptance: Python imports succeed in the intended environment; Git status shows
 
 Deliverables: data_preparation.py, configs/datasets.csv, data/splits/ and prepared dataset cache.
 Acceptance: all 5 pilot datasets have matching row IDs, reproducible disjoint folds covering every row once, and valid target distributions; exclusions are documented.
+
+#### Phase 1 data review
+
+- Keep [31](https://archive.ics.uci.edu/dataset/144/) and [50](https://archive.ics.uci.edu/dataset/101/) for row-level prediction. All 1,000 credit profiles and 958 board states are distinct. This does not test unseen board symmetries.
+- Keep [1464](https://archive.ics.uci.edu/dataset/176/) and [23](https://archive.ics.uci.edu/dataset/30/). UCI describes sampled donors and survey respondents. Equal profiles can represent different people. No individual identifiers are available to prove independence. Do not collapse observations on feature equality alone.
+- [334](https://archive.ics.uci.edu/dataset/70/) uses the first occurrence of each exact feature-label pair in source order. Removed 169 repeats from 601 rows. Reset row IDs and regenerated seed-42 folds for 432 distinct inputs. Original files are archived locally in data/original_334/.
 
 ### Phase 2 — CPU benchmark runner (Days 3–4, laptop)
 
@@ -268,6 +276,9 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-27 | 0 | Acceptance checks passed in tabenv. PyArrow 20.0.0 pinned after successful pandas Parquet write/read with frame equality. pip check, git status, git ls-files and git check-ignore passed. | Phase 1 pending. |
 | 2026-12-27 | 1 | Partial. python phase1_data.py and python phase1_data.py 31 verified credit-g (1000 rows, 20 features, folds 334/333/333). Two offline tests passed with scikit-learn 1.7.2. Pilot batch encountered DNS failures for remaining IDs in Codex. | Verify python phase1_data.py 31 1464 334 50 23 twice. |
 | 2026-12-27 | 1 | python phase1_data.py 31 1464 334 50 23 reproduced 15 folds across 4,780 rows. All 11 hashes unchanged, row IDs disjoint, class counts balanced across folds, 3 tests passed. | Review repeated feature-label patterns across folds (1464, 334, 23) before benchmarking. Cohort size awaits timings. |
+| 2026-12-27 | 1 | Two cached runs of data_preparation.main() with IDs 31 1464 334 50 23 preserved all 11 files byte-for-byte. Verified row IDs, class counts, missingness and 15 folds. All 3 unit tests passed. | Review 49, 111 and 30 distinct cross-fold feature-label patterns for IDs 1464, 334 and 23 respectively. |
+| 2026-12-27 | 1 | Reviewed UCI sources and cached rows. ID 334 distinct-case dry run reproduced folds of 144 each, with class counts 97/47, 97/47 and 96/48. | Await subset decision. Frozen files unchanged. |
+| 2026-12-27 | 1 | Approved ID 334 correction verified. Two cached runs of python data_preparation.py 31 1464 334 50 23 reproduced 15 folds across 4,611 rows. Four tests passed. | Final cohort size awaits pilot timings. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 

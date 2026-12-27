@@ -50,7 +50,8 @@ The command exits nonzero if any requested ID fails or is excluded.
 
 ### Pilot benchmark protocol
 
-Use the same full rows and folds for every candidate. Report mean balanced
+Use the same prepared rows and folds for every candidate. For ID 334, keep
+only the first occurrence of each feature-label pair (432 distinct cases). Report mean balanced
 accuracy and median fit plus prediction seconds over three successful folds.
 Time preprocessing with fitting and validation transforms with prediction.
 Record hardware and failures. Use one CPU job and one thread per model.

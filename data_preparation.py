@@ -134,11 +134,21 @@ def prepare_dataset(dataset_id, existing_record, reviewed=False):
         raise ValueError("Feature and target rows differ")
     features = features.reset_index(drop=True)
     target = target.reset_index(drop=True)
+    dataset = features.copy()
+    dataset[target.name] = target
+    if dataset_id == 334:
+        # MONK's repeated training cases also appear in the full truth table.
+        dataset = dataset.drop_duplicates(keep="first", ignore_index=True)
+        if len(dataset) != 432 or dataset[features.columns].duplicated().any():
+            raise ValueError("Expected 432 distinct MONK's feature combinations")
+        target = dataset[target.name]
+        dataset_info["rows"] = len(dataset)
+        dataset_info["missing"] = int(dataset[features.columns].isna().sum().sum())
+        dataset_info["subset_rule"] = "first occurrence of each feature-label pair"
+
     fold_data = make_folds(target)
     verify_folds(target, fold_data)
-    dataset = features.copy()
     dataset.insert(0, "row_id", fold_data["row_id"])
-    dataset[target.name] = target
     dataset_file.parent.mkdir(parents=True, exist_ok=True)
     fold_file.parent.mkdir(parents=True, exist_ok=True)
     temp_file = dataset_file.with_suffix(".tmp")
@@ -191,11 +201,12 @@ def main():
             print(f"{dataset_id}: failed: {error}")
             failed = True
             continue
-        records[dataset_id] = record
-        manifest.parent.mkdir(exist_ok=True)
-        temp_file = manifest.with_suffix(".tmp")
-        pd.DataFrame(list(records.values())).to_csv(temp_file, index=False)
-        temp_file.replace(manifest)
+        if record != existing_record:
+            records[dataset_id] = record
+            manifest.parent.mkdir(exist_ok=True)
+            temp_file = manifest.with_suffix(".tmp")
+            pd.DataFrame(list(records.values())).to_csv(temp_file, index=False)
+            temp_file.replace(manifest)
         detail = record.get("reason") or record.get("fold_sizes")
         print(dataset_id, record["status"], detail)
         if record["status"] != "eligible":

@@ -43,6 +43,26 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(fetch.call_args.kwargs["parser"], "liac-arff")
             self.assertEqual(fetch.call_args.kwargs["data_id"], 61)
 
+    def test_monks_subset(self):
+        # Use the real local pilot when available. The cache is excluded from Git.
+        path = data_preparation.ROOT / "data/prepared/334.parquet"
+        if not path.exists():
+            self.skipTest("MONK's pilot is not cached")
+        dataset = pd.read_parquet(path).drop(columns="row_id")
+        self.assertEqual(len(dataset), 432)
+        self.assertFalse(dataset.drop(columns="class").duplicated().any())
+        repeated = pd.concat([dataset, dataset.iloc[:169]], ignore_index=True)
+        self.source.data = repeated.drop(columns="class")
+        self.source.target = repeated["class"]
+        self.source.details = {"name": "monks-problems-2", "version": "1"}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            data_preparation, "ROOT", Path(folder)
+        ), patch("sklearn.datasets.fetch_openml", return_value=self.source):
+            record = data_preparation.prepare_dataset(334, {})
+            result = pd.read_parquet(Path(folder) / "data/prepared/334.parquet")
+            pd.testing.assert_frame_equal(result.drop(columns="row_id"), dataset)
+            self.assertEqual(record["fold_sizes"], "[144, 144, 144]")
+
     def test_invalid_targets(self):
         for labels in [["a"] * 6, ["a"] * 4 + ["b"] * 2, ["a", None], [1.5, 2.5]]:
             target = pd.Series(labels, name="label")
