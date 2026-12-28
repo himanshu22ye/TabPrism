@@ -1,4 +1,4 @@
-"""Run the frozen CPU pilot. Use --model, --dataset and --fold for a subset."""
+"""Run the CPU pilot by default, or select --model tabpfn on CUDA."""
 
 import argparse
 import hashlib
@@ -23,6 +23,15 @@ from threadpoolctl import threadpool_limits
 from data_preparation import PILOT_IDS, ROOT, checksum, make_folds, verify_folds
 
 RUNS = ROOT / "results" / "runs"
+CHECKPOINT = ROOT / "tabpfn-v2-classifier.ckpt"
+CHECKPOINT_SHA = "f65a35685aeef42e31b796d9bfa34e68d6fc780bc98e7bff7763802964cf435f"
+TABPFN = dict(n_estimators=4, random_state=42, device="cuda", n_jobs=1)
+
+
+class UnsupportedInput(ValueError):
+    pass
+
+
 PARAMS = {
     "logistic": dict(max_iter=1000, random_state=42),
     "forest": dict(n_estimators=100, random_state=42, n_jobs=1),
@@ -36,7 +45,9 @@ PARAMS = {
 
 def configuration(model):
     packages = ["numpy", "pandas", "scikit-learn", "scipy"]
-    if model not in ("logistic", "forest"):
+    if model == "tabpfn":
+        packages.extend(["tabpfn", "torch", "pyarrow"])
+    elif model not in ("logistic", "forest"):
         packages.append(model)
     versions = {}
     for package in packages:
@@ -44,14 +55,29 @@ def configuration(model):
             versions[package] = version(package)
         except PackageNotFoundError:
             versions[package] = "missing"
-    profile = dict(params=PARAMS[model], versions=versions, preprocessing="v1",
-                   device="cpu", threads=1, hardware=platform.processor())
+    if model == "tabpfn":
+        import torch
+
+        if not torch.cuda.is_available():
+            raise RuntimeError("Select a GPU runtime in Colab")
+        if checksum(CHECKPOINT) != CHECKPOINT_SHA:
+            raise ValueError("TabPFN checkpoint checksum mismatch")
+        profile = dict(params=TABPFN, versions=versions, preprocessing="v1",
+                       device="cuda", threads=1, hardware=torch.cuda.get_device_name(),
+                       cuda=torch.version.cuda, checkpoint_sha256=CHECKPOINT_SHA,
+                       runner_sha256=checksum(Path(__file__)))
+    else:
+        profile = dict(params=PARAMS[model], versions=versions, preprocessing="v1",
+                       device="cpu", threads=1, hardware=platform.processor())
     encoded = json.dumps(profile, sort_keys=True).encode()
     profile["config_id"] = hashlib.sha256(encoded).hexdigest()[:16]
     return profile
 
 
 def classifier(model):
+    if model == "tabpfn":
+        from tabpfn import TabPFNClassifier
+        return TabPFNClassifier(model_path=str(CHECKPOINT), **TABPFN)
     if model == "logistic":
         return LogisticRegression(**PARAMS[model])
     if model == "forest":
@@ -101,14 +127,25 @@ def evaluate(model, features, target, validation):
     estimator = classifier(model)
     transform = preprocessing(train, model)
     labels = LabelEncoder()
+    gpu = model == "tabpfn"
+    if gpu:
+        import torch
+        torch.cuda.synchronize()
     with threadpool_limits(limits=1):
         start = perf_counter()
         train_values = transform.fit_transform(train)
         train_labels = labels.fit_transform(target.loc[~validation])
+        if gpu:
+            if len(train) > 10000 or train_values.shape[1] > 500 or len(labels.classes_) > 10:
+                raise UnsupportedInput("TabPFN v2 pilot limits exceeded")
         estimator.fit(train_values, train_labels)
+        if gpu:
+            torch.cuda.synchronize()
         fitted = perf_counter()
         predictions = estimator.predict(transform.transform(test))
         predicted = labels.inverse_transform(predictions.reshape(-1).astype(int))
+        if gpu:
+            torch.cuda.synchronize()
         finished = perf_counter()
     score = float(balanced_accuracy_score(target.loc[validation], predicted))
     return dict(score=score, fit_s=fitted - start, predict_s=finished - fitted)
@@ -146,13 +183,14 @@ def save(path, result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=int, choices=PILOT_IDS)
-    parser.add_argument("--model", choices=PARAMS)
+    parser.add_argument("--model", choices=[*PARAMS, "tabpfn"])
+    parser.add_argument("--output", type=Path, default=RUNS)
     parser.add_argument("--fold", type=int, choices=range(3))
     parser.add_argument("--retry-failed", action="store_true",
                         help="Retry failed and unsupported runs, keeping valid successes")
     args = parser.parse_args()
     manifest = pd.read_csv(ROOT / "configs" / "datasets.csv").set_index("dataset_id")
-    RUNS.mkdir(parents=True, exist_ok=True)
+    args.output.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
     counts = dict(success=0, failed=0, unsupported=0, skipped=0)
     models = [args.model] if args.model else PARAMS
@@ -168,7 +206,7 @@ def main():
                 digest = record["checksum"]
                 key = dict(dataset_id=dataset_id, checksum=digest, model=model,
                            fold=fold, n_validation=int(validation.sum()), **profile)
-                path = RUNS / f"{dataset_id}_{model}_{fold}_{digest}_{key['config_id']}.json"
+                path = args.output / f"{dataset_id}_{model}_{fold}_{digest}_{key['config_id']}.json"
                 if completed(path, key, args.retry_failed):
                     counts["skipped"] += 1
                     continue
@@ -178,7 +216,8 @@ def main():
                         raise ValueError("Invalid score or timing")
                     result = dict(key, **metrics, status="success", error="")
                 except Exception as error:
-                    status = "unsupported" if isinstance(error, ImportError) else "failed"
+                    unsupported = isinstance(error, (ImportError, UnsupportedInput))
+                    status = "unsupported" if unsupported else "failed"
                     result = dict(key, status=status, error=f"{type(error).__name__}: {error}",
                                   score=None, fit_s=None, predict_s=None)
                     print(dataset_id, model, fold, result["error"])

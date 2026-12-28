@@ -139,7 +139,7 @@ Acceptance: Python imports succeed in the intended environment; Git status shows
 - [x] Record dataset ID/version, target, dimensions, group ID, eligibility/exclusion reason, checksum, and known/possible TabPFN benchmark overlap.
 - [x] Save stable row order, frozen subset if necessary, and shared fold CSV with row_id and validation_fold (0, 1, 2). For fold k, train on the other two folds.
 - [x] Document primary metric, timed workload, fixed configurations and candidate size/device rules.
-- [ ] Determine final cohort size from pilot throughput; freeze before main runs.
+- [x] Determine final cohort size from pilot throughput; freeze before main runs.
 
 Deliverables: data_preparation.py, configs/datasets.csv, data/splits/ and prepared dataset cache.
 Acceptance: all 5 pilot datasets have matching row IDs, reproducible disjoint folds covering every row once, and valid target distributions; exclusions are documented.
@@ -164,14 +164,23 @@ Acceptance: 75 pilot keys accounted for, including failures; scores/times valid 
 
 ### Phase 3 — TabPFN GPU pilot (Days 5–6, Colab)
 
-- [ ] Create a thin GPU notebook that uses the same benchmark runner and a known code commit. Enable a GPU runtime, run nvidia-smi and check torch.cuda.is_available() before the benchmark.
-- [ ] Pin the compatible checkpoint and dependencies; check licenses and supported input sizes.
-- [ ] Transfer the exact prepared inputs, manifest and fold files; compare checksums. Run one fold, then 15 planned TabPFN pilot attempts.
-- [ ] Synchronize GPU timing; record GPU model and relevant configuration. Persist result shards to durable storage and verify resumability.
-- [ ] Use pilot throughput to finalize eligible main cohort and budget scenarios. Avoid choosing datasets based on which model won.
+- [x] Run the shared benchmark runner in a thin Colab notebook. Verify nvidia-smi, CUDA availability, the base commit and the exact bundled runner hash.
+- [ ] Verify the executed Phase 3 runner against a Git commit containing that version. The recorded base commit contains the CPU runner only.
+- [x] Pin the compatible checkpoint and dependencies; check licenses and supported input sizes.
+- [x] Transfer the exact prepared inputs, manifest and fold files; compare checksums. Run one fold, then 15 planned TabPFN pilot attempts.
+- [x] Synchronize GPU timing; record GPU model and relevant configuration. Persist result shards to durable storage and verify resumability.
+- [x] Use pilot throughput to set the cohort size, eligibility rules and budget scenarios independently of model scores. Freeze the exact IDs in Phase 4.
 
 Deliverables: notebooks/tabpfn_colab.ipynb, GPU dependency record, GPU result shards.
 Acceptance: same schema as CPU runs, matching splits/checksums, durable results and measured device-specific timing; record unsupported or failed runs.
+
+#### Phase 3 evidence and decisions
+
+- [Executed notebook](https://colab.research.google.com/drive/1skub1uKHhOQ6TuAxZIboW4_VtFE9ygBc). Base commit 74e17be23646b0af43a093b74ffff687eadcc48e plus uncommitted runner SHA-256 57edce086c3999babdd31a862e64497995e8fa86b8308112fcc544fb882b6f85. All 14 transferred files matched. Rebuild with `python prepare_colab.py`, upload `data/tabprism_pilot.zip` to My Drive and verify the notebook digest and base commit against the new snapshot. Archive timestamps can change the digest.
+- [TabPFN v2 by Prior Labs](https://huggingface.co/Prior-Labs/TabPFN-v2-clf) requires attribution. The runner checks the [published checkpoint digest](https://huggingface.co/Prior-Labs/TabPFN-v2-clf/blob/main/tabpfn-v2-classifier.ckpt). No weights redistributed. Pilot limits are 10,000 training rows, 500 encoded features and 10 classes. Observed maxima were 982, 61 and 3.
+- Colab Tesla T4, CUDA 12.4, Torch 2.6.0, TabPFN 2.0.9, four estimators, seed 42. Dataset 31 fold 0 scored 0.653761 balanced accuracy on 334 rows, fit 0.261 s and predict 4.927 s. All 15 keys succeeded. A second process preserved all hashes and modification times. Drive flushed and unmounted. Results, input hashes and environment freeze are in `My Drive/TabPrism/2b4313a2fdbdc0aff484e27441023690e0074f9d256521dc60a5a59119a83476/bd7929561bca1742/`.
+- Set cohort size to 40 including the five pilots. Select 35 additional independent eligible groups using Phase 1 criteria and seed 42 without model scores. Exclude pilot groups from headline evaluation. At pilot sizes, 35 additional datasets imply about 106 CPU and 105 T4 timed seconds (525 CPU folds at 4.97/s and 105 GPU folds at 1.005/s). Estimates exclude setup and I/O. Larger inputs may cost substantially more. Freeze actual IDs in Phase 4.
+- Use 0.1 s, 1 s and 6 s per median fold (fit plus prediction) for CPU-only and CPU-plus-T4 scenarios. These approximate the CPU median across dataset-model profiles (0.113 s), average T4 fold (0.995 s) and a rounded allowance for the first T4 fold (5.188 s). These thresholds apply to the measured hardware.
 
 ### Phase 4 — Main benchmark and meta-dataset (Days 7–9, laptop + Colab)
 
@@ -282,6 +291,8 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-27 | 2 | Partial. python benchmark.py accounted for 75 CPU keys (30 scored, 45 unsupported). Restart skipped 75. ID 31 logistic fold 0 reproduced exactly. See results/cpu_pilot.md. | PyPI DNS blocked installation. Verify and pin boosting packages, then rerun the pilot. |
 | 2026-12-27 | 2 | 60 valid scores. CatBoost and LightGBM verified and pinned. Restart skipped 75 keys. Six tests passed including retry behavior. | XGBoost 3.5.0 DLL blocked by Windows policy (4551). Verify an approved build, retry 15 failed folds and pin. |
 | 2026-12-27 | 2 | Complete. XGBoost 3.0.5 imported and pinned. All 75 current runs scored with valid timings. python benchmark.py --retry-failed skipped 75. Six tests passed. | Phase 2 verified. |
+| 2026-12-28 | 3 | Verified 14 transferred files, 15/15 T4 scores, unchanged restart, durable Drive output, seven local tests and 75 CPU skips. | Stop after GPU pilot. |
+| 2026-12-28 | 3 review | All 14 archived files match the workspace. Notebook cells compile. Seven tests passed, CPU restart skipped 75, and simulated failed and unsupported attempts produced explicit records. GPU evidence comes from the saved T4 pilot. | Match the archived runner to a committed revision. No new GPU run performed. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 

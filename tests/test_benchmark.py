@@ -1,13 +1,32 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pandas as pd
 
-from benchmark import completed, preprocessing, save
+from benchmark import UnsupportedInput, completed, evaluate, preprocessing, save
 
 
 class BenchmarkTests(unittest.TestCase):
+    @patch.dict("sys.modules", torch=unittest.mock.MagicMock())
+    @patch("benchmark.classifier")
+    def test_gpu_timing_and_limits(self, classifier):
+        import torch
+
+        features = pd.DataFrame({"x": [1, 2, 3, 4]})
+        target = pd.Series(["a", "b", "a", "b"])
+        validation = features["x"] > 2
+        classifier.return_value.predict.return_value = pd.Series([0, 1]).to_numpy()
+        with patch.object(torch.cuda, "synchronize") as synchronize:
+            result = evaluate("tabpfn", features, target, validation)
+            self.assertEqual(synchronize.call_count, 3)
+        self.assertEqual(result["score"], 1)
+        wide = pd.DataFrame(1, index=features.index, columns=range(501))
+        with self.assertRaises(UnsupportedInput):
+            evaluate("tabpfn", wide, target, validation)
+        classifier.return_value.fit.assert_called_once()
+
     def test_resume_checks_identity_and_metrics(self):
         key = dict(dataset_id=31, checksum="abc", model="forest", fold=0, config_id="v1")
         with TemporaryDirectory() as directory:
