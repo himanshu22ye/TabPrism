@@ -2,11 +2,35 @@ import unittest
 
 import pandas as pd
 
-from evaluate import compare, single_best, split_groups, summarize
+from evaluate import compare, single_best, split_groups, summarize, validate
 from selector import FEATURES, LIMITS, allowed_models, fit_selector, predict, rank
 
 
 class SelectorTests(unittest.TestCase):
+    def test_invalid_group_metadata(self):
+        history = pd.DataFrame(dict(dataset_id=[29, 29], group_id=["a", "a"],
+                                    is_pilot=[False, False]))
+        for value in [None, "", "  ", " a", "other"]:
+            bad = history.copy()
+            bad.loc[0, "group_id"] = value
+            with self.assertRaisesRegex(ValueError, "[Gg]roup"):
+                validate(bad)
+            with self.assertRaises(ValueError):
+                list(split_groups(bad))
+        history.loc[0, "is_pilot"] = True
+        with self.assertRaisesRegex(ValueError, "pilot"):
+            list(split_groups(history))
+
+    def test_related_sources_stay_together(self):
+        history = pd.DataFrame(dict(dataset_id=[15, 1510, 29, 31],
+                                    group_id=["a", "b", "c", "d"],
+                                    is_pilot=[False, False, False, True]))
+        splits = list(split_groups(history))
+        self.assertEqual(len(splits), 2)
+        for train, held in splits:
+            self.assertEqual(15 in held.dataset_id.values, 1510 in held.dataset_id.values)
+            self.assertFalse(set(train.dataset_id) & set(held.dataset_id))
+
     def test_group_isolation_and_complete_neighbors(self):
         rows = []
         for i in range(10):

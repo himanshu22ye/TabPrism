@@ -23,13 +23,19 @@
   },
   "source_sha256": "d61730e458b7b7665ceab5c40f35ef7d9c031fa429935a27c88d3119363a3b5f",
   "pilot_overhead_s": {
-    "false": 0.005427500000223517,
-    "true": 0.0051740000053541735
+    "false": 0.007128200006263796,
+    "true": 0.006156899995403364
   },
   "distance": "Euclidean after training-only standardization",
   "score": "neighbor mean",
   "runtime": "neighbor median",
   "overhead": "median of three profile and ranking times shared by all methods",
   "baseline": "maximum sum of in-budget training scores with pilot overhead",
+  "related_groups": {
+    "wisconsin-breast": [
+      15,
+      1510
+    ]
+  },
   "validation": "leave one nonpilot group out, pilots included in training"
 }

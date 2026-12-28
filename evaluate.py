@@ -2,19 +2,33 @@
 
 import json
 from statistics import median
-from time import perf_counter
 
 import numpy as np
 import pandas as pd
 
 from benchmark import ROOT, checksum, cohort_ids, load_dataset
 from meta_features import MODELS, RESULTS
-from selector import BUDGETS, FEATURES, K, LIMITS, allowed_models, describe, fit_selector, predict, rank
+from selector import BUDGETS, FEATURES, K, LIMITS, fit_selector, rank, timed_predictions
 
 SOURCE = RESULTS / "selector_dataset.parquet"
+# Both OpenML descriptions cite the Wisconsin collection. Subject overlap is unknown.
+RELATED = {"wisconsin-breast": [15, 1510]}
+
+
+def validate_groups(history):
+    groups = history.group_id.astype("string")
+    if groups.isna().any() or groups.str.strip().eq("").any():
+        raise ValueError("Missing or blank group ID")
+    if groups.ne(groups.str.strip()).any():
+        raise ValueError("Group IDs cannot contain surrounding whitespace")
+    if history.is_pilot.isna().any() or not pd.api.types.is_bool_dtype(history.is_pilot):
+        raise ValueError("Expected a boolean pilot flag on every row")
+    if history.groupby("dataset_id")[["group_id", "is_pilot"]].nunique().ne(1).any().any():
+        raise ValueError("Inconsistent dataset group or pilot flag")
 
 
 def validate(history):
+    validate_groups(history)
     expected = {(i, m) for i in cohort_ids() for m in MODELS}
     if len(history) != len(expected) or set(zip(history.dataset_id, history.model)) != expected:
         raise ValueError("Incomplete or duplicated Phase 4 grid")
@@ -22,7 +36,9 @@ def validate(history):
         raise ValueError("Rebuild Phase 4 with the full GPU export")
     if history.groupby("model")[["device", "hardware", "config_id"]].nunique().ne(1).any().any():
         raise ValueError("Mixed candidate configurations")
-    if history.groupby("dataset_id")[FEATURES + ["group_id", "is_pilot"]].nunique().ne(1).any().any():
+    if history[FEATURES].isna().any().any():
+        raise ValueError("Missing dataset profile values")
+    if history.groupby("dataset_id")[FEATURES].nunique().ne(1).any().any():
         raise ValueError("Inconsistent dataset profile")
     ok = history[history.available]
     if not (ok.eligible & ok.completed_folds.eq(3) & ok.status.eq("success")).all():
@@ -34,6 +50,11 @@ def validate(history):
 
 
 def split_groups(history):
+    validate_groups(history)
+    history = history.assign(group_id=history.group_id.astype("string"))
+    for name, ids in RELATED.items():
+        related = history.loc[history.dataset_id.isin(ids), "group_id"]
+        history.loc[history.group_id.isin(related), "group_id"] = name
     pilots = set(history.loc[history.is_pilot, "group_id"])
     for group, held in history.groupby("group_id"):
         if group not in pilots:
@@ -49,14 +70,8 @@ def single_best(train, gpu, budget, pilot_overhead):
 
 
 def measured_predictions(selector, features, target, gpu):
-    timings = []
-    for _ in range(3):
-        start = perf_counter()
-        profile, width = describe(features, target)
-        allowed = allowed_models(profile, width, gpu, selector["limits"])
-        predictions = predict(selector, profile, allowed)
-        timings.append(perf_counter() - start)
-    return predictions, allowed, median(timings)
+    trials = [timed_predictions(selector, features, target, gpu) for _ in range(3)]
+    return sorted(trials, key=lambda trial: trial[2])[1]
 
 
 def compare(actual, predictions, allowed, overhead, budget, best, gpu):
@@ -157,6 +172,7 @@ def main():
                   score="neighbor mean", runtime="neighbor median",
                   overhead="median of three profile and ranking times shared by all methods",
                   baseline="maximum sum of in-budget training scores with pilot overhead",
+                  related_groups=RELATED,
                   validation="leave one nonpilot group out, pilots included in training")
     (RESULTS / "evaluation_config.json").write_text(json.dumps(config, indent=2))
     final = fit_selector(history)

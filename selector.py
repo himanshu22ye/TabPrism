@@ -85,11 +85,15 @@ def rank(predictions, budget, overhead):
     return choices[:3], "" if choices else "No predicted runtime fits after overhead"
 
 
-def recommend(selector, features, target, budget, gpu=False):
+def timed_predictions(selector, features, target, gpu):
     start = perf_counter()
     profile, width = describe(features, target)
     allowed = allowed_models(profile, width, gpu, selector["limits"])
     predictions = predict(selector, profile, allowed)
-    overhead = perf_counter() - start
+    return predictions, allowed, perf_counter() - start
+
+
+def recommend(selector, features, target, budget, gpu=False):
+    predictions, _, overhead = timed_predictions(selector, features, target, gpu)
     choices, reason = rank(predictions, budget, overhead)
     return dict(choices=choices, reason=reason, overhead_s=overhead)
