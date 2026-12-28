@@ -62,3 +62,42 @@ only on a compatible Colab GPU with a pinned checkpoint. Mark candidates
 unsupported if their documented row, feature or class limits are exceeded.
 Verify exact limits with the chosen checkpoint before GPU runs. Freeze the
 main cohort after measuring pilot throughput.
+
+
+### Phase 4 main benchmark
+
+The frozen cohort contains the five design datasets and 35 OpenML sources in
+`configs/main_sources.csv`. The source list records the original Parquet URLs,
+SHA-256 hashes, OpenML license labels and excluded identifier columns.
+The order of the 35 reviewed IDs was shuffled with seed 42 before scoring.
+
+1. In the project environment, run `python data_preparation.py --cohort`.
+   Verify all 40 entries before benchmarking. Cached inputs must match the manifest.
+2. Run `python benchmark.py --cohort` for CPU measurements. To resume a subset,
+   use e.g. `python benchmark.py --cohort --dataset 29 38`. Add
+   `--retry-failed` after fixing a recorded failure. Without `--cohort`, the
+   benchmark still defaults to the pilot.
+3. Run `python prepare_colab.py --cohort`. Put `data/tabprism_main.zip` in
+   My Drive and open `notebooks/tabpfn_colab.ipynb` on a T4. Verify the notebook
+   archive hash and base commit against your own bundle before running.
+   A freshly built ZIP can have a different digest due to timestamps. The notebook
+   checks file hashes, runs a smoke test, processes batches of ten and verifies
+   restart behavior. It saves the shards to Drive and exports `tabprism_gpu.zip`.
+4. Keep that export under `results/runs/` and run `python meta_features.py`.
+   Use `--gpu PATH` for an alternate archive. Rebuilding uses the original
+   runner, inputs and dependency versions. The raw JSON files and ZIP remain local.
+   `--partial` writes an incomplete CPU audit without the GPU archive and exits
+   nonzero for missing runs. Rerun with the archive for the final tables.
+
+The output directory contains `runs.parquet` (one row per expected attempt),
+`meta_features.parquet` (one labeled dataset profile), `model_summary.parquet`
+and `selector_dataset.parquet` (one row per dataset and candidate). Only three
+successful folds produce a score and runtime. Missing, failed and unsupported
+outcomes remain visible. `is_pilot` identifies design groups excluded from
+headline evaluation. IDs, group labels, pilot flags and measured outcomes are
+metadata or targets, not predictive features.
+
+`split_audit.parquet` records split hashes and counts distinct labeled patterns
+appearing in multiple folds. Equal observations do not establish identical
+subjects. This benchmark estimates row-level generalization and may be optimistic
+on repeated patterns. The audit counts are excluded from model inputs.

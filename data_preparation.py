@@ -3,13 +3,46 @@
 import argparse
 import hashlib
 import json
+import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 PILOT_IDS = (31, 1464, 334, 50, 23)
+
+
+def main_sources():
+    sources = pd.read_csv(ROOT / "configs/main_sources.csv", keep_default_na=False)
+    return sources.set_index("dataset_id")
+
+
+def cohort_ids():
+    ids = [*PILOT_IDS, *main_sources().index]
+    if len(ids) != 40 or len(set(ids)) != 40:
+        raise ValueError("Expected 40 distinct frozen datasets")
+    return ids
+
+
+def frozen_source(dataset_id):
+    source = main_sources().loc[dataset_id]
+    path = ROOT / "data/openml" / f"{dataset_id}.pq"
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with urllib.request.urlopen(source.url, timeout=90) as response:
+            payload = response.read()
+        if hashlib.sha256(payload).hexdigest() != source.sha256:
+            raise ValueError("OpenML download differs from the frozen source")
+        path.write_bytes(payload)
+    if checksum(path) != source.sha256:
+        raise ValueError("OpenML cache differs from the frozen source")
+    features = pd.read_parquet(path)
+    target = features.pop(source.target).cat.remove_unused_categories()
+    if source["drop"]:
+        features = features.drop(columns=source["drop"].split("|"))
+    return SimpleNamespace(data=features, target=target, details=source.to_dict())
 
 
 def checksum(path):
@@ -87,7 +120,7 @@ def download_dataset(dataset_id):
         return fetch_openml(**options, parser="liac-arff")
 
 
-def prepare_dataset(dataset_id, existing_record, reviewed=False):
+def prepare_dataset(dataset_id, existing_record, reviewed=False, cohort=False):
     dataset_file = ROOT / "data" / "prepared" / f"{dataset_id}.parquet"
     fold_file = ROOT / "data" / "splits" / f"{dataset_id}.csv"
     already_saved = existing_record.get("status") == "eligible"
@@ -107,7 +140,10 @@ def prepare_dataset(dataset_id, existing_record, reviewed=False):
             raise ValueError("Saved folds differ from seed-42 splits")
         return existing_record
 
-    source = download_dataset(dataset_id)
+    if cohort and dataset_id not in PILOT_IDS:
+        source = frozen_source(dataset_id)
+    else:
+        source = download_dataset(dataset_id)
     features = source.data
     target = source.target
     details = source.details
@@ -172,11 +208,15 @@ def prepare_dataset(dataset_id, existing_record, reviewed=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", type=int, default=[31])
+    parser.add_argument("--cohort", action="store_true", help="Prepare all frozen datasets")
     parser.add_argument(
         "--reviewed", action="store_true",
         help="Confirm additional IDs are independent-row classification tasks",
     )
     arguments = parser.parse_args()
+    if arguments.cohort:
+        arguments.ids = cohort_ids()
+        arguments.reviewed = True
     if min(arguments.ids) < 1:
         parser.error("OpenML IDs must be positive")
     manifest = ROOT / "configs" / "datasets.csv"
@@ -190,7 +230,8 @@ def main():
     for dataset_id in dict.fromkeys(arguments.ids):
         existing_record = records.get(dataset_id, {})
         try:
-            record = prepare_dataset(dataset_id, existing_record, arguments.reviewed)
+            record = prepare_dataset(dataset_id, existing_record, arguments.reviewed,
+                                     arguments.cohort)
         except OSError as error:
             if existing_record.get("status") == "eligible":
                 print(f"{dataset_id}: failed: {error}")

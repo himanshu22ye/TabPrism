@@ -20,7 +20,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
 from threadpoolctl import threadpool_limits
 
-from data_preparation import PILOT_IDS, ROOT, checksum, make_folds, verify_folds
+from data_preparation import PILOT_IDS, ROOT, checksum, cohort_ids, make_folds, verify_folds
 
 RUNS = ROOT / "results" / "runs"
 CHECKPOINT = ROOT / "tabpfn-v2-classifier.ckpt"
@@ -182,7 +182,8 @@ def save(path, result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=int, choices=PILOT_IDS)
+    parser.add_argument("--dataset", type=int, nargs="+", help="Run a batch of dataset IDs")
+    parser.add_argument("--cohort", action="store_true", help="Use the frozen 40 datasets")
     parser.add_argument("--model", choices=[*PARAMS, "tabpfn"])
     parser.add_argument("--output", type=Path, default=RUNS)
     parser.add_argument("--fold", type=int, choices=range(3))
@@ -195,7 +196,10 @@ def main():
     counts = dict(success=0, failed=0, unsupported=0, skipped=0)
     models = [args.model] if args.model else PARAMS
     profiles = {model: configuration(model) for model in models}
-    for dataset_id in ([args.dataset] if args.dataset else PILOT_IDS):
+    ids = cohort_ids() if args.cohort else PILOT_IDS
+    if args.dataset and not set(args.dataset).issubset(ids):
+        parser.error("Dataset outside selected cohort. Use --cohort for main runs.")
+    for dataset_id in dict.fromkeys(args.dataset or ids):
         record = dict(manifest.loc[dataset_id], dataset_id=dataset_id)
         features, target, folds = load_dataset(record)
         for model, profile in profiles.items():

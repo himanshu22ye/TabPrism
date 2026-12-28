@@ -184,14 +184,22 @@ Acceptance: same schema as CPU runs, matching splits/checksums, durable results 
 
 ### Phase 4 — Main benchmark and meta-dataset (Days 7–9, laptop + Colab)
 
-- [ ] Freeze the final cohort (30–40 datasets total including reusable pilot records where configurations match). Extend the Phase 1 collection script to prepare every eligible dataset and verify its fold file before benchmarking. Run five CPU models locally and TabPFN on Colab; track failures and resume in batches. Count reused pilot records only once and exclude design/pilot groups from headline evaluation.
-- [ ] Implement meta_features.py: row count, feature count, missing-value share, categorical share, cardinality summaries, class count and minority-class share. Use the same deterministic method for training and serving.
-- [ ] Merge completed and failed runs, validate expected keys, and create aggregate model outcomes only when all three folds succeed. Do not silently discard incomplete candidates; report coverage.
-- [ ] Assemble a dataset–candidate table joining dataset profiles to candidate score, time and eligibility outcomes.
-- [ ] Check duplicates, missing keys, invalid scores, inconsistent hardware/configuration and split mismatches.
+- [x] Freeze the final cohort (30–40 datasets total including reusable pilot records where configurations match). Extend the Phase 1 collection script to prepare every eligible dataset and verify its fold file before benchmarking. Run five CPU models locally and TabPFN on Colab; track failures and resume in batches. Count reused pilot records only once and flag design/pilot groups for exclusion from Phase 5 headline evaluation.
+- [x] Implement meta_features.py: row count, feature count, missing-value share, categorical share, cardinality summaries, class count and minority-class share. Provide one deterministic profiling function for reuse in training and serving. Serving integration remains untested until Phase 6.
+- [x] Merge completed and failed runs, validate expected keys, and create aggregate model outcomes only when all three folds succeed. Do not silently discard incomplete candidates; report coverage.
+- [x] Assemble a dataset–candidate table joining dataset profiles to candidate score, time and eligibility outcomes.
+- [x] Check duplicates, missing keys, invalid scores, inconsistent hardware/configuration and split mismatches.
 
 Deliverables: runs.parquet, meta_features.parquet, model_summary.parquet, selector_dataset.parquet.
 Acceptance: meta-dataset reconstructs from raw run shards; all expected run keys accounted for; joins have no duplicated dataset–candidate pairs.
+
+#### Phase 4 verification
+
+- Frozen 40 datasets (58,454 rows) including the five design groups. See `configs/main_sources.csv` for the 35 additions, source checksums and excluded columns. Selection preceded scoring. All 120 fold assignments passed regeneration checks.
+- `python data_preparation.py --cohort`, `python benchmark.py --cohort` and `python prepare_colab.py --cohort` verified. Reused 75 CPU pilot results, scored 525 new CPU attempts and skipped all 600 on restart. Excluded 60 obsolete records.
+- [Main Colab notebook](https://colab.research.google.com/drive/12mAbn3BY-bcOaVaHEK2U9s5gat82P4uD) verified 85 transferred files. The runner hash changed, so all 120 TabPFN folds ran under one Tesla T4 configuration (4856ae7ee1c7679e). Restart preserved the results. Downloaded GPU ZIP SHA-256 b9d7376ab9960aa393cf93548a19a42245537e4450c39b6e6cac07a9fab00b2a matched Colab. Runtime terminated.
+- Rebuilt all tables twice with identical values. Verified all 240 means and median runtimes against raw shards, 720 unique successful attempts, 40 profiles and 240 unique candidate pairs. 210 pairs are outside pilot groups. Ten tests passed.
+- Split audit found repeated labeled patterns across folds in 20 datasets. These are row-level estimates, with possible optimism from repeated patterns. Group IDs identify source datasets and do not prove subject independence. Keep diagnostics separate from prediction inputs.
 
 ### Phase 5 — Meta-learning and held-out evaluation (Days 10–12, laptop)
 
@@ -293,6 +301,8 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-27 | 2 | Complete. XGBoost 3.0.5 imported and pinned. All 75 current runs scored with valid timings. python benchmark.py --retry-failed skipped 75. Six tests passed. | Phase 2 verified. |
 | 2026-12-28 | 3 | Verified 14 transferred files, 15/15 T4 scores, unchanged restart, durable Drive output, seven local tests and 75 CPU skips. | Stop after GPU pilot. |
 | 2026-12-28 | 3 review | All 14 archived files match the workspace. Notebook cells compile. Seven tests passed, CPU restart skipped 75, and simulated failed and unsupported attempts produced explicit records. GPU evidence comes from the saved T4 pilot. | Match the archived runner to a committed revision. No new GPU run performed. |
+| 2026-12-28 | 4 | Verified 720/720 successful attempts and 240/240 complete candidates. Two equal rebuilds and ten passing tests. | Stop after Phase 4. |
+| 2026-12-28 | 4 review | Scratch rebuild matched all five saved tables exactly. Verified 720 keys, 240 unique pairs, all raw score means and time medians, and 35 nonpilot groups. Ten tests passed. | Partial audit correctly withheld 40 outcomes but overwrote full output filenames in scratch. Isolate incomplete builds before rerunning partial audits. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 
