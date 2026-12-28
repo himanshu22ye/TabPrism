@@ -1,0 +1,35 @@
+{
+  "features": [
+    "rows",
+    "features",
+    "missing_share",
+    "categorical_share",
+    "cardinality_mean",
+    "cardinality_median",
+    "cardinality_max",
+    "classes",
+    "minority_share"
+  ],
+  "k": 5,
+  "budgets_s": [
+    0.1,
+    1.0,
+    6.0
+  ],
+  "tabpfn_limits": {
+    "train_rows": 10000,
+    "encoded_features": 500,
+    "classes": 10
+  },
+  "source_sha256": "d61730e458b7b7665ceab5c40f35ef7d9c031fa429935a27c88d3119363a3b5f",
+  "pilot_overhead_s": {
+    "false": 0.005427500000223517,
+    "true": 0.0051740000053541735
+  },
+  "distance": "Euclidean after training-only standardization",
+  "score": "neighbor mean",
+  "runtime": "neighbor median",
+  "overhead": "median of three profile and ranking times shared by all methods",
+  "baseline": "maximum sum of in-budget training scores with pilot overhead",
+  "validation": "leave one nonpilot group out, pilots included in training"
+}

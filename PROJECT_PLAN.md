@@ -203,17 +203,25 @@ Acceptance: meta-dataset reconstructs from raw run shards; all expected run keys
 
 ### Phase 5 — Meta-learning and held-out evaluation (Days 10–12, laptop)
 
-- [ ] Load the selector dataset and define the training inputs (dataset profile) and prediction targets (per-candidate mean balanced accuracy and median fold time). Fix the nearest-neighbor configuration and eligibility rules using only pilot outcomes before headline evaluation.
-- [ ] Implement a nearest-neighbor selector: scale meta-features using training groups only; use up to five comparable training datasets with complete candidate outcomes. Predict mean score and median runtime for each candidate. Leave unsupported candidates or candidates lacking evidence unranked.
-- [ ] Filter by input size, device availability and predicted time (including profiling/recommendation overhead), then rank eligible models by predicted balanced accuracy. Return reasons when no candidate fits.
-- [ ] Define CPU-only and GPU-available budget scenarios from the pilot. Use device-specific timing; do not imply runtime transfers to arbitrary hardware.
-- [ ] Evaluate with leave-one-dataset-group-out validation; keep near-duplicate datasets together. Exclude design/pilot datasets from headline evaluation. Fit scalers and select baselines only on training groups.
-- [ ] Compare against Single Best (fixed candidate chosen from training groups for each budget), Always TabPFN where GPU eligible, and the measured feasible oracle as an upper reference.
-- [ ] Report observed regret, budget violations, coverage, failures, abstentions and cases without a feasible oracle. Compare common feasible datasets as well as coverage. Never claim improvement unless supported.
-- [ ] Save the evaluated configuration and refit the deployable selector on eligible historical benchmark data after evaluation; keep held-out evaluation results separate from final artifacts.
+- [x] Load the selector dataset and define the training inputs (dataset profile) and prediction targets (per-candidate mean balanced accuracy and median fold time). Fix the nearest-neighbor configuration and eligibility rules using only pilot outcomes before headline evaluation.
+- [x] Implement a nearest-neighbor selector: scale meta-features using training groups only; use up to five comparable training datasets with complete candidate outcomes. Predict mean score and median runtime for each candidate. Leave unsupported candidates or candidates lacking evidence unranked.
+- [x] Filter by input size, device availability and predicted time (including profiling/recommendation overhead), then rank eligible models by predicted balanced accuracy. Return reasons when no candidate fits.
+- [x] Define CPU-only and GPU-available budget scenarios from the pilot. Use device-specific timing; do not imply runtime transfers to arbitrary hardware.
+- [x] Evaluate with leave-one-dataset-group-out validation; keep near-duplicate datasets together. Exclude design/pilot datasets from headline evaluation. Fit scalers and select baselines only on training groups.
+- [x] Compare against Single Best (fixed candidate chosen from training groups for each budget), Always TabPFN where GPU eligible, and the measured feasible oracle as an upper reference.
+- [x] Report observed regret, budget violations, coverage, failures, abstentions and cases without a feasible oracle. Compare common feasible datasets as well as coverage. Never claim improvement unless supported.
+- [x] Save the evaluated configuration and refit the deployable selector on eligible historical benchmark data after evaluation; keep held-out evaluation results separate from final artifacts.
 
 Deliverables: selector.py, evaluate.py, selector artifacts, evaluation tables.
 Acceptance: complete grouped evaluation without leakage; comparison against baseline under CPU/GPU scenarios; measured regret and coverage with dataset counts. Negative results are valid.
+
+#### Phase 5 verification
+
+- Run `python evaluate.py` in tabenv. Rules were fixed before headline evaluation. Standardize the nine profile fields once per training dataset. Use up to five closest complete neighbors per candidate by Euclidean distance. Estimate balanced accuracy by mean and time by median. Rank by score, then runtime and name. Apply the Phase 3 TabPFN limits with conservative full-input encoded width.
+- Hold out one source group at a time. Five pilot groups remain training-only. Each of 35 other groups appears once per scenario. CPU means the Phase 4 laptop and GPU availability adds its Tesla T4 candidate. Use 0.1, 1 and 6 seconds per benchmark fold. All policies and the feasible oracle pay the same median of three measured profile and ranking times per query. Costs combine recorded fold time and measured overhead, excluding file I/O. Repeated timing can change boundary decisions.
+- Single Best maximizes the sum of training scores delivered within budget using a pilot overhead reserve. Always TabPFN selects it whenever GPU and size permit. Regret is undefined for abstentions, failures or violations. Coverage counts feasible recommendations over all held-out datasets. Common columns restrict to all methods meeting budget. Paired columns compare each method with the selector on their shared feasible datasets.
+- `results/evaluation.csv` contains 525 method outcomes. See `results/evaluation_summary.csv` for 15 comparisons and `results/evaluation_config.json` for settings. At 1 s CPU, selector and Single Best covered 29 and 33 of 35 respectively. On their 29 common datasets, mean regrets were 0.0386 and 0.0639. At 6 s CPU Single Best had lower common regret. At 1 s with GPU, Always TabPFN had lower common regret but covered fewer datasets than the selector. No universal improvement.
+- After evaluation, refit on all 40 profiles and export `results/selector.json`. Load with json.loads and pass to selector.recommend. Do not use the final artifact to report held-out performance.
 
 ### Phase 6 — Demo, documentation and reproducibility (Days 13–15, laptop)
 
@@ -303,6 +311,7 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-28 | 3 review | All 14 archived files match the workspace. Notebook cells compile. Seven tests passed, CPU restart skipped 75, and simulated failed and unsupported attempts produced explicit records. GPU evidence comes from the saved T4 pilot. | Match the archived runner to a committed revision. No new GPU run performed. |
 | 2026-12-28 | 4 | Verified 720/720 successful attempts and 240/240 complete candidates. Two equal rebuilds and ten passing tests. | Stop after Phase 4. |
 | 2026-12-28 | 4 review | Scratch rebuild matched all five saved tables exactly. Verified 720 keys, 240 unique pairs, all raw score means and time medians, and 35 nonpilot groups. Ten tests passed. | Partial audit correctly withheld 40 outcomes but overwrote full output filenames in scratch. Isolate incomplete builds before rerunning partial audits. |
+| 2026-12-28 | 5 | All 13 tests passed. Checked 525 outcomes, training-only neighbors and baseline decisions, oracle scores, budget compliance, final artifact reload and abstention. | Stop after Phase 5. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 
