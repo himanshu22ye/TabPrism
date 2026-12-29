@@ -165,7 +165,7 @@ Acceptance: 75 pilot keys accounted for, including failures; scores/times valid 
 ### Phase 3 — TabPFN GPU pilot (Days 5–6, Colab)
 
 - [x] Run the shared benchmark runner in a thin Colab notebook. Verify nvidia-smi, CUDA availability, the base commit and the exact bundled runner hash.
-- [ ] Verify the executed Phase 3 runner against a Git commit containing that version. The recorded base commit contains the CPU runner only.
+- [x] Verified the executed Phase 3 runner against commit 2d87a33. Git checkout filters reproduce the archived benchmark.py byte-for-byte, including Windows line endings.
 - [x] Pin the compatible checkpoint and dependencies; check licenses and supported input sizes.
 - [x] Transfer the exact prepared inputs, manifest and fold files; compare checksums. Run one fold, then 15 planned TabPFN pilot attempts.
 - [x] Synchronize GPU timing; record GPU model and relevant configuration. Persist result shards to durable storage and verify resumability.
@@ -226,12 +226,12 @@ Acceptance: complete grouped evaluation without leakage; comparison against base
 
 ### Phase 6 — Demo, documentation and reproducibility (Days 13–15, laptop)
 
-- [ ] Provide a CLI recommendation on a new labeled CSV; if time permits implement POST /recommend using FastAPI with CSV, target column, time budget and GPU flag.
-- [ ] Validate invalid targets, missing labels, unsupported inputs and nonpositive budgets. Do not train candidate models inside the recommendation endpoint.
-- [ ] Return ranked candidates, estimated balanced accuracy, benchmark-fold time, device details and optional explanation; test no feasible candidate case.
-- [ ] Create score/time and regret/coverage visualizations with hardware labels and dataset counts in notebooks/results.ipynb.
-- [ ] Document setup, pinned versions, exact cohort, actual run counts, measured metrics, API/CLI usage, architecture, assumptions and limitations in README.md.
-- [ ] Reproduce one CPU model across three folds from a clean environment; run recommendation smoke tests. Use only measured results in resume claims.
+- [x] Provide a CLI recommendation on a new labeled CSV; if time permits implement POST /recommend using FastAPI with CSV, target column, time budget and GPU flag.
+- [x] Validate invalid targets, missing labels, unsupported inputs and nonpositive budgets. Do not train candidate models inside the recommendation endpoint.
+- [x] Return ranked candidates, estimated balanced accuracy, benchmark-fold time, device details and optional explanation; test no feasible candidate case.
+- [x] Create score/time and regret/coverage visualizations with hardware labels and dataset counts in notebooks/results.ipynb.
+- [x] Document setup, pinned versions, exact cohort, actual run counts, measured metrics, API/CLI usage, architecture, assumptions and limitations in README.md.
+- [x] Reproduce one CPU model across three folds from a clean environment; run recommendation smoke tests. Use only measured results in resume claims.
 
 Deliverables: CLI and optional api.py, README, plots, selected evaluation outputs.
 Acceptance: one reproducible benchmark plus valid and invalid recommendation demo requests; documentation explains how to repeat the workflow.
@@ -315,6 +315,8 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-28 | 5 | All 13 tests passed. Checked 525 outcomes, training-only neighbors and baseline decisions, oracle scores, budget compliance, final artifact reload and abstention. | Stop after Phase 5. |
 | 2026-12-28 | 5 review | Recomputed all 525 decisions using saved overhead, verified 15 summaries and matched the final artifact to a full refit. All 13 tests passed. | A missing group ID in a modified copy allowed dataset 29 into both partitions. The frozen input is complete. Reject missing group IDs before evaluating new data. |
 | 2026-12-28 | 5 fixes | Rejected missing, blank and inconsistent group labels. Reproduced and blocked the ID 29 case. Shared timing code. All 15 tests passed. Recomputed 525 outcomes across 34 holdouts and verified neighbor isolation. | Phase 5 complete. |
+| 2026-12-28 | 5 recheck | All 15 tests passed. Independently verified 525 decisions across 34 holdouts using saved overheads, 15 summaries and the final selector refit. The selector met budget 158 times, exceeded it 42 times and abstained 10 times. | Frozen pilot IDs matched. In a test copy, consistently removing the pilot flag from ID 31 passed validation. Cross-check flags against PILOT_IDS before using modified input. |
+| 2026-12-29 | 6 | CLI and live FastAPI digits demo passed. HTTP 200 and 422, no-fit abstention, plots rendered, walkthrough and README links checked. All 19 tests and pip check passed. Isolated Python 3.13.12 environment reproduced all three credit-g logistic scores exactly. Pilot flag validation now checks frozen IDs. | Phase 6 complete. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 

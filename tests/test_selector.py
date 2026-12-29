@@ -7,6 +7,12 @@ from selector import FEATURES, LIMITS, allowed_models, fit_selector, predict, ra
 
 
 class SelectorTests(unittest.TestCase):
+    def test_consistently_wrong_pilot_flag(self):
+        history = pd.DataFrame(dict(dataset_id=[31, 31], group_id=["a", "a"],
+                                    is_pilot=[False, False]))
+        with self.assertRaisesRegex(ValueError, "Pilot flags"):
+            validate(history)
+
     def test_invalid_group_metadata(self):
         history = pd.DataFrame(dict(dataset_id=[29, 29], group_id=["a", "a"],
                                     is_pilot=[False, False]))

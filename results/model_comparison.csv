@@ -1,0 +1,7 @@
+model,hardware,datasets,mean_score,median_seconds
+catboost,"AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",40,0.816303809007864,0.7442793499940308
+forest,"AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",40,0.8004028047683358,0.4938495000023977
+lightgbm,"AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",40,0.8028390907846681,0.11939280000660801
+logistic,"AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",40,0.7695947544398236,0.0553602499931003
+tabpfn,Tesla T4,40,0.8430734522309091,0.51980212050006
+xgboost,"AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",40,0.8143918989309643,0.122164000000339

@@ -6,7 +6,7 @@ from statistics import median
 import numpy as np
 import pandas as pd
 
-from benchmark import ROOT, checksum, cohort_ids, load_dataset
+from benchmark import PILOT_IDS, ROOT, checksum, cohort_ids, load_dataset
 from meta_features import MODELS, RESULTS
 from selector import BUDGETS, FEATURES, K, LIMITS, fit_selector, rank, timed_predictions
 
@@ -29,6 +29,8 @@ def validate_groups(history):
 
 def validate(history):
     validate_groups(history)
+    if not history.is_pilot.eq(history.dataset_id.isin(PILOT_IDS)).all():
+        raise ValueError("Pilot flags differ from the frozen pilot IDs")
     expected = {(i, m) for i in cohort_ids() for m in MODELS}
     if len(history) != len(expected) or set(zip(history.dataset_id, history.model)) != expected:
         raise ValueError("Incomplete or duplicated Phase 4 grid")
