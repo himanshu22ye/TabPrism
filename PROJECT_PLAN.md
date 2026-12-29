@@ -252,6 +252,20 @@ Use median(fit_s + predict_s) across the three folds as runtime target, includin
 
 Definition: regret = measured feasible oracle balanced accuracy minus actual balanced accuracy of a feasible recommendation. Report regret on feasible cases along with coverage/violations, rather than assigning zero regret to failures. Device/profile restrictions and measured overhead must be handled consistently in feasibility rules.
 
+### Phase 7.1 - Frontend foundation (post-MVP)
+
+- [x] Set up React, TypeScript and Vite with a reproducible dependency lockfile.
+- [x] Define the three-color palette, local Inter font, spacing and shared navigation styles.
+- [x] Build and smoke-test the overview and workspace shells, active links and action destinations.
+- [ ] Verify mobile layout and keyboard navigation in a real browser.
+
+### Phase 7.2 - Landing page
+
+- [x] Add the product introduction, Titanic example, project statistics, workflow, workspace links and footer.
+- [x] Compare six classifiers by balanced accuracy or runtime and show CPU budget coverage against Single Best.
+- [x] Reproduce the example with the CLI, build the frontend and check the chart toggle and route destinations in jsdom.
+- [ ] Visually verify desktop and narrow-screen layouts in a browser.
+
 ## 8. Scheduling and scope control
 
 | Days | Milestone | Gate |
@@ -317,6 +331,8 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-28 | 5 fixes | Rejected missing, blank and inconsistent group labels. Reproduced and blocked the ID 29 case. Shared timing code. All 15 tests passed. Recomputed 525 outcomes across 34 holdouts and verified neighbor isolation. | Phase 5 complete. |
 | 2026-12-28 | 5 recheck | All 15 tests passed. Independently verified 525 decisions across 34 holdouts using saved overheads, 15 summaries and the final selector refit. The selector met budget 158 times, exceeded it 42 times and abstained 10 times. | Frozen pilot IDs matched. In a test copy, consistently removing the pilot flag from ID 31 passed validation. Cross-check flags against PILOT_IDS before using modified input. |
 | 2026-12-29 | 6 | CLI and live FastAPI digits demo passed. HTTP 200 and 422, no-fit abstention, plots rendered, walkthrough and README links checked. All 19 tests and pip check passed. Isolated Python 3.13.12 environment reproduced all three credit-g logistic scores exactly. Pilot flag validation now checks frozen IDs. | Phase 6 complete. |
+| 2026-12-29 | 7.1 | TypeScript and Vite build passed. Both preview routes rendered in jsdom with correct navigation and actions. | Browser layout check pending. |
+| 2026-12-29 | 7.2 | Titanic estimates matched the CLI. Both CSV imports returned HTTP 200. Build and jsdom checks passed. | Browser preview timed out. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 

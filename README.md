@@ -4,6 +4,18 @@ Choose up to three classifiers for a labeled CSV, a time budget and access to a 
 
 **40 OpenML datasets · 6 classifiers · 720 successful runs · 35 datasets evaluated in 34 holdouts**
 
+## Frontend preview
+
+With Node.js 24 and npm installed, run these commands from the repository root.
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite (usually http://localhost:5173). The landing page shows a fixed Titanic example and compares the saved benchmark summaries. The workspace is a placeholder until the upload phase. For the API docs link, run FastAPI on port 8000 in a separate terminal using the instructions below. Run `npm run build` in `frontend` to type-check and build the site.
+
 ## Try it locally
 
 Use PowerShell in the repository root. The tested CPU environment uses Python 3.13.12. Skip creation if you already have `tabenv`. The demo uses the checked-in [selector](results/selector.json) and works without the OpenML cache, a GPU or a Colab session.
