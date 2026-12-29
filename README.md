@@ -20,11 +20,15 @@ $py = ".\tabenv\python.exe"
 
 ### Command line
 
-Create a real example from scikit-learn's bundled digits dataset, then request CPU recommendations. Add `--gpu` to include the Tesla T4 profile.
+Run `python demo_data.py` in the activated environment to prepare both examples.
+Digits comes bundled with scikit-learn. The first [Titanic](https://github.com/mwaskom/seaborn-data/blob/master/titanic.csv)
+download needs internet access. It keeps seven predictors and the `survived` target,
+excluding `alive` because it gives away the answer. Existing CSVs are preserved.
+Add `--gpu` to include the Tesla T4 profile.
 
 ```powershell
-New-Item -ItemType Directory -Force data | Out-Null
-& $py -c "from sklearn.datasets import load_digits; load_digits(as_frame=True).frame.to_csv('data/digits.csv', index=False)"
+& $py demo_data.py
+& $py cli.py data/titanic.csv --target survived --budget 6
 & $py cli.py data/digits.csv --target target --budget 6
 & $py cli.py data/digits.csv --target target --budget 6 --gpu
 ```
