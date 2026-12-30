@@ -257,14 +257,50 @@ Definition: regret = measured feasible oracle balanced accuracy minus actual bal
 - [x] Set up React, TypeScript and Vite with a reproducible dependency lockfile.
 - [x] Define the three-color palette, local Inter font, spacing and shared navigation styles.
 - [x] Build and smoke-test the overview and workspace shells, active links and action destinations.
-- [ ] Verify mobile layout and keyboard navigation in a real browser.
+- [x] Verify mobile layout and keyboard navigation in a real browser.
 
 ### Phase 7.2 - Landing page
 
 - [x] Add the product introduction, Titanic example, project statistics, workflow, workspace links and footer.
 - [x] Compare six classifiers by balanced accuracy or runtime and show CPU budget coverage against Single Best.
 - [x] Reproduce the example with the CLI, build the frontend and check the chart toggle and route destinations in jsdom.
-- [ ] Visually verify desktop and narrow-screen layouts in a browser.
+- [x] Visually verify desktop and narrow-screen layouts in a browser.
+
+### Phase 7.3 - Dataset upload and configuration
+
+- [x] Select or drop one CSV and preview up to five data rows locally.
+- [x] Check file size, encoding, header names and preview row widths.
+- [x] Highlight the target and configure a preset or custom positive budget and hardware.
+- [x] Remove a file or reset the workspace. Verify the build and simulated interactions.
+- [x] Check desktop and mobile layout in a real browser.
+
+### Phase 7.4 - Backend integration and dataset statistics
+
+- [x] Submit the CSV, target, per-fold budget and hardware through the existing recommendation API.
+- [x] Reuse the selector profile for all nine statistics, including when no model fits.
+- [x] Display the overview, expandable characteristics, validation errors and connection failures. Clear previous results on configuration changes.
+- [x] Verify the production build, Python suite and simulated workspace against live FastAPI.
+
+### Phase 7.5 - Recommendation results and explanations
+
+- [x] Show the highest-ranked classifier, estimated balanced accuracy, fold time and device.
+- [x] Compare multiple picks in API order with a table and switchable accuracy and runtime bars.
+- [x] Explain rankings, budget overhead and benchmark hardware with links to similar OpenML datasets.
+- [x] Verify the production build and simulated workspace with live CPU and GPU-eligible requests, one pick and no fit.
+
+### Phase 7.6 - Responsive layout, testing and final polish
+
+- [x] Verify the landing page and workspace at 320, 390, 768, 920, 1280 and 1600 CSS pixels in Chromium.
+- [x] Check sticky section links, keyboard focus, active button contrast and the full stats row at 1600 x 900.
+- [x] Keep wide tables independently scrollable and bring the selected target into view.
+- [x] Test Titanic on CPU and Digits with GPU eligibility through Vite and FastAPI, including chart switching and expandable details.
+- [x] Check reset, invalid budget, no fit and API validation. Run the frontend build and Python tests.
+
+### Phase 8 — GPU boosting
+
+- [x] Reuse the frozen folds, preprocessing and model settings for separate XGBoost, CatBoost and LightGBM GPU candidates. Keep the original six candidates usable.
+- [x] Verify all 45 pilot folds on a T4, then all 360 GPU folds including the pilot. Confirm a restart preserves completed records.
+- [x] Validate the combined 1,080 records, rerun held-out evaluation and verify CPU-only and GPU recommendations.
 
 ## 8. Scheduling and scope control
 
@@ -333,9 +369,15 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-29 | 6 | CLI and live FastAPI digits demo passed. HTTP 200 and 422, no-fit abstention, plots rendered, walkthrough and README links checked. All 19 tests and pip check passed. Isolated Python 3.13.12 environment reproduced all three credit-g logistic scores exactly. Pilot flag validation now checks frozen IDs. | Phase 6 complete. |
 | 2026-12-29 | 7.1 | TypeScript and Vite build passed. Both preview routes rendered in jsdom with correct navigation and actions. | Browser layout check pending. |
 | 2026-12-29 | 7.2 | Titanic estimates matched the CLI. Both CSV imports returned HTTP 200. Build and jsdom checks passed. | Browser preview timed out. |
+| 2026-12-29 | 7.3 | Production build and jsdom checks passed for Titanic, Digits, invalid files, setup and reset. | Local preview only. API integration belongs to Phase 7.4. |
+| 2026-12-29 | 7.4 | 19 tests and build passed. jsdom with live FastAPI verified Titanic statistics and HTTP 422. Simulated network failure handled. | Real browser visual checks remain open. |
+| 2026-12-29 | 7.5 | Build passed. Four live requests from jsdom verified Titanic and Digits, chart values, neighbor counts and budget edge cases. | Visual checks remain for Phase 7.6. |
+| 2026-12-29 | 7.6 | Six Chromium viewport checks with live FastAPI, production build and 22 local Python tests passed (including three legacy tests overlapping the tracked suite). | Phase 7 complete. |
+| 2026-12-30 | 8 | Validated 360 T4 boosting folds including 45 pilot folds. Local restart checks skip all 360. Refit on 1,080 folds after 34 holdouts. | 25 tests, frontend build and four API checks passed. 154/210 selector choices met budget including abstentions in the denominator. |
+| 2026-12-30 | Review | Traced four additional one-second misses to GPU CatBoost. Reused column counts, exposed historical budget overruns and isolated partial audits. | 27 tests and production build passed. Replayed 210 unchanged selections at saved overhead. Verified Titanic at 390 and 1600 px. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 
 ## Reference
 
-Adapted from the existing TabPFN_Model_Selector_Build_Guide.md. The first release follows its latest six-phase scope, balanced accuracy, 5-dataset pilot, 30–40 dataset target, nearest-neighbor selector and laptop/Colab split. This is a from-scratch development plan; all implementation and experimental work is pending.
+Adapted from the existing TabPFN_Model_Selector_Build_Guide.md. The first release follows its latest six-phase scope, balanced accuracy, 5-dataset pilot, 30–40 dataset target, nearest-neighbor selector and laptop/Colab split.

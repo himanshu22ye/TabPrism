@@ -37,6 +37,10 @@ class DemoTests(unittest.TestCase):
             response = request()
             self.assertEqual(response.status_code, 200)
             result = response.json()
+            self.assertEqual(result["profile"], dict(
+                rows=6, features=2, classes=2, missing_share=0, categorical_share=0.5,
+                cardinality_mean=4, cardinality_median=4, cardinality_max=6, minority_share=0.5,
+            ))
             choices = result["choices"]
             self.assertEqual([p["rank"] for p in choices], [1, 2, 3])
             scores = [p["estimated_balanced_accuracy"] for p in choices]
@@ -47,5 +51,7 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(request("unknown").status_code, 422)
             self.assertEqual(request(budget="0").status_code, 422)
             self.assertEqual(request(gpu="invalid").status_code, 422)
-            self.assertEqual(request(budget="1e-10").json()["choices"], [])
+            abstained = request(budget="1e-10").json()
+            self.assertEqual(abstained["choices"], [])
+            self.assertEqual(abstained["profile"], result["profile"])
             classifier.assert_not_called()

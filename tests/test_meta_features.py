@@ -2,10 +2,17 @@ import unittest
 
 import pandas as pd
 
-from meta_features import index_runs, meta_features, summarize
+from meta_features import describe, index_runs, meta_features, summarize
 
 
 class MetaFeaturesTests(unittest.TestCase):
+    def test_encoded_width_excludes_missing_and_unused_categories(self):
+        data = pd.DataFrame({"x": [1, 2, 3], "color": pd.Categorical(
+            ["red", None, "blue"], categories=["red", "blue", "green"])})
+        labels = pd.Series([1, 1, 0])
+        self.assertEqual(describe(data, labels)[1], 3)
+        self.assertEqual(describe(data[["x"]], labels)[1], 1)
+
     def test_labeled_profile(self):
         features = pd.DataFrame({"a": [1, 2, None, 1], "b": ["a", "b", "c", "c"]})
         target = pd.Series(pd.Categorical(["a", "a", "b", "a"], categories=list("abc")))

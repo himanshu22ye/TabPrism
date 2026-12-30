@@ -1,0 +1,68 @@
+.workspace { padding-block: 48px; }
+.workspace h1 { font-size: 1.75rem; }
+.workspace h2 { font-size: 1.125rem; }
+.workspace p { margin: 12px 0 24px; max-width: none; font-size: .9rem; }
+.layout { display: grid; grid-template-columns: minmax(280px, 30%) minmax(0, 1fr); gap: 40px; }
+.layout aside { padding-right: 24px; border-right: 1px solid var(--line); min-width: 0; }
+.panel-title, .options { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-title { min-height: 48px; margin-bottom: 12px; }
+.workspace label, .workspace legend { display: block; font-size: .875rem; font-weight: 600; margin-bottom: 8px; }
+.workspace label[for] { margin-top: 24px; }
+.workspace .drop {
+  position: relative; text-align: center; border: 1px dashed var(--muted);
+  border-radius: var(--radius); padding: 24px 12px; overflow-wrap: anywhere;
+}
+.drop:hover, .drop:focus-within { outline: 2px solid var(--accent); }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.drop strong, .workspace a, .workspace [role=alert], .workspace aside button:not([aria-pressed]) { color: var(--accent); }
+.analysis .button { margin-top: 16px; }
+.analysis .button:disabled { cursor: wait; opacity: .7; }
+.analysis h2 { margin: 24px 0 12px; }
+.recommendations { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.recommendations .pick { flex-wrap: wrap; font-size: .875rem; }
+.recommendations .pick small { margin: 0; }
+.recommendations a { display: inline-block; padding: 4px 6px; text-decoration: underline; }
+.recommendations tbody tr:first-child { color: var(--accent); font-weight: 600; }
+.recommendations .toggle { margin: 24px 0 8px; }
+.recommendations .bar + .bar i { background: var(--muted); }
+.recommendations td:nth-child(2), .recommendations th:nth-child(2) { text-align: left; }
+.comparison { overflow-x: auto; }
+.comparison td { white-space: nowrap; }
+.comparison th { vertical-align: bottom; }
+.comparison :is(td, th) + :is(td, th) { padding-left: 16px; }
+.analysis .stats dd { font-size: clamp(1.125rem, 2vw, 1.5rem); }
+.characteristics { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+.characteristics dd { text-align: right; font-size: .95rem; }
+.workspace small { display: block; margin-top: 8px; font-weight: 400; }
+.workspace select, .workspace input[type=number], .options button {
+  width: 100%; font: inherit; font-size: .875rem; border: 1px solid var(--line);
+  padding: 10px 8px; border-radius: var(--radius);
+}
+.workspace select, .workspace input[type=number] { background: var(--paper); color: var(--ink); }
+.workspace select:disabled { color: var(--muted); }
+.workspace fieldset { margin: 24px 0 0; padding: 0; border: none; }
+.workspace input[type=number] { margin-bottom: 8px; }
+.empty { padding: 72px 16px; text-align: center; border-block: 1px solid var(--line); }
+.empty h3 { margin-top: 16px; }
+.preview { overflow: auto; max-height: 440px; }
+.preview caption { text-align: left; color: var(--muted); padding-bottom: 12px; }
+.preview :is(td, th) { text-align: left; padding: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview .selected { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.workspace .configuration { margin: 20px 0 0; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
+.workspace :is(button, select, input[type=number]) { min-height: 44px; }
+.workspace :is(.pick, .characteristics, [role=alert]) { overflow-wrap: anywhere; }
+.workspace :is(.panel-title, .toggle) { flex-wrap: wrap; }
+.workspace summary { padding-block: 8px; }
+.workspace details { margin-top: 12px; }
+.workspace :is(.preview, .comparison):focus-visible { outline-offset: 0; }
+@media (max-width: 760px) {
+  .workspace { padding-block: 24px; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .layout aside { border: none; padding: 0; }
+  .workspace :is(select, input[type=number]) { font-size: 1rem; }
+  .empty { padding: 32px 12px; }
+  .analysis .button { width: 100%; justify-content: center; }
+  .analysis .stats { padding-block: 16px; row-gap: 16px; }
+  .recommendations .pick { gap: 12px; }
+  .recommendations .bar { grid-template-columns: 9em 1fr 4.5em; }
+}

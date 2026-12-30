@@ -6,7 +6,7 @@ from time import perf_counter
 
 import numpy as np
 
-from meta_features import MODELS, meta_features
+from meta_features import GPU_PARAMS, MODELS, describe
 
 FEATURES = ["rows", "features", "missing_share", "categorical_share",
             "cardinality_mean", "cardinality_median", "cardinality_max",
@@ -40,16 +40,10 @@ def fit_selector(history):
                 profiles=((values - center) / scale).tolist(), candidates=candidates)
 
 
-def describe(features, target):
-    profile = meta_features(features, target)
-    # Full-input width is a conservative upper bound on training-fold one-hot width.
-    categories = features.select_dtypes(exclude="number")
-    width = features.shape[1] - categories.shape[1] + categories.nunique().sum()
-    return profile, int(width)
-
-
 def allowed_models(profile, width, gpu, limits):
     allowed = set(MODELS) - {"tabpfn"}
+    if gpu:
+        allowed.update(GPU_PARAMS)
     if (gpu and profile["rows"] - profile["rows"] // 3 <= limits["train_rows"]
             and width <= limits["encoded_features"] and profile["classes"] <= limits["classes"]):
         allowed.add("tabpfn")
@@ -67,10 +61,11 @@ def predict(selector, profile, allowed):
         nearest = np.argsort(distances[data["indices"]], kind="stable")[:selector["k"]]
         if not len(nearest):
             continue
+        times = [data["times"][i] for i in nearest]
         predictions.append(dict(
             model=model, device=data["device"], hardware=data["hardware"],
             score=float(np.mean([data["scores"][i] for i in nearest])),
-            time_s=median(data["times"][i] for i in nearest),
+            time_s=median(times), neighbor_times=times,
             neighbors=[selector["dataset_ids"][data["indices"][i]] for i in nearest],
         ))
     return sorted(predictions, key=lambda p: (-p["score"], p["time_s"], p["model"]))
@@ -90,10 +85,14 @@ def timed_predictions(selector, features, target, gpu):
     profile, width = describe(features, target)
     allowed = allowed_models(profile, width, gpu, selector["limits"])
     predictions = predict(selector, profile, allowed)
-    return predictions, allowed, perf_counter() - start
+    return predictions, allowed, perf_counter() - start, profile
 
 
 def recommend(selector, features, target, budget, gpu=False):
-    predictions, _, overhead = timed_predictions(selector, features, target, gpu)
+    predictions, _, overhead, profile = timed_predictions(selector, features, target, gpu)
     choices, reason = rank(predictions, budget, overhead)
-    return dict(choices=choices, reason=reason, overhead_s=overhead)
+    for choice in choices:
+        choice["neighbors_over_budget"] = sum(
+            t + overhead > budget for t in choice.pop("neighbor_times")
+        )
+    return dict(choices=choices, reason=reason, overhead_s=overhead, profile=profile)

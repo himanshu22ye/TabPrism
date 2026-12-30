@@ -2,19 +2,40 @@
 
 Choose up to three classifiers for a labeled CSV, a time budget and access to a GPU. TabPrism compares the new dataset with previous benchmarks and returns estimated balanced accuracy and time per validation fold. No candidate is trained during a request.
 
-**40 OpenML datasets · 6 classifiers · 720 successful runs · 35 datasets evaluated in 34 holdouts**
+**40 OpenML datasets · 6 classifiers · 9 configurations · 1,080 successful runs · 35 datasets evaluated in 34 holdouts**
 
-## Frontend preview
+## Run the web app
 
-With Node.js 24 and npm installed, run these commands from the repository root.
+After the Python setup below, keep two PowerShell terminals open. Start both in the repository root.
+
+**Terminal 1 — FastAPI**
+
+```powershell
+.\tabenv\python.exe -m uvicorn api:app --port 8000
+```
+
+Wait for application startup to complete.
+
+**Terminal 2 — Frontend** (Node.js 24 and npm)
 
 ```powershell
 cd frontend
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open the local URL printed by Vite (usually http://localhost:5173). The landing page shows a fixed Titanic example and compares the saved benchmark summaries. The workspace is a placeholder until the upload phase. For the API docs link, run FastAPI on port 8000 in a separate terminal using the instructions below. Run `npm run build` in `frontend` to type-check and build the site.
+Run `npm.cmd ci` on first setup or after dependencies change. Open the URL printed by Vite (usually http://localhost:5173). Swagger UI is optional. If the terminal reports ECONNREFUSED on port 8000, check Terminal 1.
+
+The landing page shows a fixed Titanic example and historical benchmarks. In **Workspace**, select a UTF-8 CSV up to 10 MiB. The first five rows preview locally. Choose the target, seconds per fold and hardware. CPU + GPU adds eligible T4 measurements for TabPFN, CatBoost, LightGBM and XGBoost. The same boosting library can appear twice with different training devices. Uploading a CSV starts no training.
+
+**Analyze dataset** sends the full file to `POST /recommend`. Review the ranked estimates, switch between accuracy and runtime, and expand **Why this recommendation?** for benchmark hardware and similar datasets. The dataset overview remains available when no model fits.
+
+### Frontend smoke check
+
+- Run `npm.cmd run build` in `frontend` to type-check and build the site.
+- At desktop and phone widths, tab through navigation and open each section. Check the headings remain visible and only wide tables scroll horizontally.
+- Try Titanic with `survived`, 6 seconds and CPU only. Switch to Digits with `target` and CPU + GPU. Confirm the target is visible and settings changes clear old results.
+- Set the budget to 0 to check validation, then 0.000001 to check the no-fit message. Reset to clear the file.
 
 ## Try it locally
 
@@ -45,7 +66,7 @@ Add `--gpu` to include the Tesla T4 profile.
 & $py cli.py data/digits.csv --target target --budget 6 --gpu
 ```
 
-The GPU-enabled example ranked TabPFN first with an estimated balanced accuracy of 0.756 and an estimated fold time of 0.523 seconds. These are predictions from similar datasets. No accuracy was measured on digits. Each choice includes its rank, hardware, device and neighbor IDs. A valid request that cannot fit returns an empty `choices` list and a `reason`.
+The GPU-enabled example ranked TabPFN first with an estimated balanced accuracy of 0.756 and an estimated fold time of 0.523 seconds. These are predictions from similar datasets. No accuracy was measured on digits. The API and CLI include the nine dataset statistics in `profile`, even when no model fits. Each choice includes its rank, hardware, device and neighbor IDs. A valid request that cannot fit returns an empty `choices` list and a `reason`.
 
 ### Local API
 
@@ -83,11 +104,13 @@ flowchart TD
 4. **Rank.** Filter by device and input size. TabPFN is limited to 10,000 training rows, 500 encoded columns and 10 classes. Estimate the encoded width conservatively from the full input. Keep candidates whose predicted time plus profiling and ranking overhead fits the budget. Break score ties by faster runtime and then name.
 5. **Serve.** [cli.py](cli.py) parses and validates the CSV. [api.py](api.py) calls the same function. The saved selector holds standardized profiles and historical outcomes. It contains no raw training rows.
 
+The CLI and API return `neighbors_over_budget` for each choice. It counts neighboring datasets whose measured median fold time plus the current request's overhead exceeds the budget. The workspace flags this for the top choice. This count is descriptive and does not estimate a probability.
+
 ## Results and limitations
 
 ![Mean balanced accuracy and median fold runtime](results/performance.png)
 
-The [model comparison](results/model_comparison.csv) summarizes 40 dataset-level scores and median fold times per model. The five CPU candidates used a single thread on AMD Family 23. TabPFN used a Colab Tesla T4. The measured times include preprocessing and exclude setup, uploads and file parsing. They are hardware-specific estimates for this workload, not full-training or wall-clock guarantees.
+The [model comparison](results/model_comparison.csv) summarizes 40 dataset-level scores and median fold times per model. The five CPU candidates used a single thread on AMD Family 23. TabPFN and the three GPU boosting configurations trained on a Colab Tesla T4. XGBoost received CPU inputs for prediction, so its timing includes the DMatrix fallback. The measured times include preprocessing and exclude setup, uploads and file parsing. They are hardware-specific estimates for this workload, not full-training or wall-clock guarantees.
 
 ![Coverage and regret for the selector and baselines](results/evaluation.png)
 
@@ -97,15 +120,19 @@ The [model comparison](results/model_comparison.csv) summarizes 40 dataset-level
 |---|---|---:|---:|
 | CPU, 29 common | TabPrism | 29/35 | 0.0386 |
 | CPU, 29 common | Single Best | 33/35 | 0.0639 |
-| CPU + T4, 26 common | TabPrism | 28/35 | 0.0179 |
-| CPU + T4, 26 common | Single Best | 33/35 | 0.0610 |
-| CPU + T4, 26 common | Always TabPFN | 26/35 | 0.0112 |
+| CPU + T4, 23 common | TabPrism | 24/35 | 0.0206 |
+| CPU + T4, 23 common | Single Best | 34/35 | 0.0472 |
+| CPU + T4, 23 common | Always TabPFN | 26/35 | 0.0136 |
 
 Regret is the best measured feasible balanced accuracy minus the chosen model's measured score. Lower is better. The common set includes only datasets where all compared methods met the budget. Single Best maximizes the sum of in-budget training scores using a pilot overhead reserve. Always TabPFN chooses TabPFN whenever supported. All policies pay the same measured profiling and ranking overhead in evaluation.
 
-Across 210 selector requests, 158 met the budget, 42 exceeded it and 10 abstained. The selector had lower regret than Single Best on the shared one-second CPU cases, but Single Best met the budget more often. At six seconds on CPU, Single Best also had lower common regret. The small cohort, possible TabPFN pretraining overlap, repeated observations and unmeasured dataset properties such as noise limit generalization.
+Across 210 selector requests, 154 met the budget, 46 exceeded it and 10 abstained. The selector had lower regret than Single Best on the shared one-second CPU cases, but Single Best met the budget more often. At six seconds on CPU, Single Best also had lower common regret. The small cohort, possible TabPFN pretraining overlap, repeated observations and unmeasured dataset properties such as noise limit generalization.
 
 See [525 method outcomes](results/evaluation.csv), [15 comparisons](results/evaluation_summary.csv) and [evaluation settings](results/evaluation_config.json). Open [results.ipynb](notebooks/results.ipynb) with the tabenv kernel to redraw both figures using the checked-in CSVs.
+
+### Why budget coverage changed
+
+Compared with the six-configuration evaluation, four outcomes changed from feasible to over budget. All were one-second CPU + T4 requests on OpenML IDs 24, 43, 53 and 61. GPU CatBoost displaced CPU LightGBM three times and TabPFN once. Its predicted fold times were 0.64–0.76 seconds and measured totals including overhead were 1.17–2.16 seconds. We kept the original ranking rule to avoid tuning on the held-out datasets.
 
 ## Reproduce the experiments
 
@@ -178,7 +205,7 @@ The order of the 35 reviewed IDs was shuffled with seed 42 before scoring.
 4. Keep that export under `results/runs/` and run `python meta_features.py`.
    Use `--gpu PATH` for an alternate archive. Rebuilding uses the original
    runner, inputs and dependency versions. The raw JSON files and ZIP remain local.
-   `--partial` writes an incomplete CPU audit without the GPU archive and exits
+   `--partial` writes an incomplete CPU audit under `results/runs/partial/` and exits
    nonzero for missing runs. Rerun with the archive for the final tables.
 
 The output directory contains `runs.parquet` (one row per expected attempt),
@@ -193,6 +220,12 @@ metadata or targets, not predictive features.
 appearing in multiple folds. Equal observations do not establish identical
 subjects. This benchmark estimates row-level generalization and may be optimistic
 on repeated patterns. The audit counts are excluded from model inputs.
+
+### Phase 8 GPU boosting
+
+Run `python prepare_colab.py --boost` after preparing the full cohort. Upload `tabprism_boost.zip` to My Drive and check the expected digest in [boost_colab.ipynb](notebooks/boost_colab.ipynb). On a T4, run the setup and five-dataset pilot before the full cohort. The notebook builds LightGBM for compute capability 7.5 and uses a noninteractive plotting backend. It checks all 360 folds and verifies restart before exporting.
+
+Save the archive under `results/runs/` alongside the original TabPFN archive. Run `python meta_features.py --boost results/runs/boost_gpu.zip` before evaluation. Omitting `--boost` recreates the original six-candidate grid.
 
 ### Refit and evaluate the selector
 

@@ -1,10 +1,11 @@
 .landing { padding-block: 0; font-variant-numeric: tabular-nums; }
-.landing section { padding-block: clamp(48px, 7vw, 96px); }
+.landing section { padding-block: clamp(32px, 5vh, 56px); }
+.landing .stats { padding-block: 20px; }
+#how > p { margin-block: 12px 0; }
 .hero, .charts { display: grid; grid-template-columns: 1.08fr 1fr; gap: 6%; }
 .hero { align-items: center; }
 .hero h1 { font-size: clamp(2rem, 4.45vw, 3.75rem); }
-em { color: var(--accent); font-style: normal; }
-.hero p:not(.eyebrow) { font-size: 1.075rem; line-height: 1.65; max-width: 46ch; }
+.hero p { font-size: 1.075rem; line-height: 1.65; max-width: 46ch; margin-block: 16px 24px; }
 .actions, footer, figcaption, .pick, .closing {
   display: flex; align-items: center; justify-content: space-between; gap: 24px;
 }
@@ -33,7 +34,13 @@ td, th { text-align: right; padding: 12px 0 12px 8px; border-bottom: 1px solid v
 td:first-child, th:first-child { text-align: left; padding-left: 0; }
 th { font-weight: 500; }
 .example tbody tr:first-child, li span, summary { color: var(--accent); font-weight: 600; }
-.example > small { display: block; margin-top: 16px; }
+.example figcaption { flex-wrap: wrap; gap: 6px; }
+.example figcaption strong span { font-size: .8125rem; color: var(--accent); margin-right: 8px; }
+.example .pick { margin: 14px 0 6px; padding: 12px; gap: 12px; }
+.example .pick > small { max-width: 20ch; }
+.example :is(th, td) { padding-block: 9px; }
+.example > small { display: block; margin-top: 12px; color: var(--ink); }
+.example > small + small { margin-top: 2px; color: var(--muted); }
 .stats, .landing ol {
   display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 32px 0;
 }
@@ -43,11 +50,26 @@ th { font-weight: 500; }
 dd, h2, h3 { margin: 0; letter-spacing: -.04em; font-weight: 620; }
 dd, h2 { font-size: clamp(1.65rem, 3vw, 2.25rem); line-height: 1.25; }
 h3 { font-size: 1.125rem; letter-spacing: -.025em; }
-.landing ol { list-style: none; gap: 32px; padding-bottom: 0; }
-li span { display: block; border-top: 1px solid var(--line); padding-block: 16px; }
+.landing ol { list-style: none; gap: 24px; padding: 20px 0 0; }
+.landing li { display: flex; flex-direction: column; min-width: 0; }
+li span { display: block; border-top: 1px solid var(--line); padding-block: 10px; }
+.step-demo {
+  margin-top: auto; padding: 12px; min-height: 92px; font-size: .8125rem;
+  display: grid; align-content: center; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 5%, var(--paper));
+}
+.step-demo select {
+  display: block; width: 100%; margin-top: 6px; padding: 6px; opacity: 1;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line); font: inherit;
+}
+.step-demo dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 3px; }
+.step-demo dl div { display: contents; }
+.step-demo dd { text-align: right; font-size: inherit; letter-spacing: normal; }
+.neighbors { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.neighbors b { padding: 4px 6px; background: var(--paper); color: var(--accent); border-radius: 4px; }
 li p, .charts p { font-size: .9rem; line-height: 1.65; margin: 8px 0 16px; }
 #benchmarks, .closing, footer { border-top: 1px solid var(--line); }
-.charts { margin-top: 40px; }
+.charts { margin-top: 24px; }
 .toggle { display: flex; gap: 4px; margin-bottom: 16px; }
 button, summary { cursor: pointer; font: inherit; font-size: .875rem; }
 button { padding: 10px 14px; border: none; border-radius: var(--radius); background: transparent; color: var(--muted); }
@@ -62,7 +84,7 @@ footer { padding-block: 32px; }
 footer strong { margin-right: auto; }
 nav .button { padding: 10px 16px; min-height: 40px; }
 @media (max-width: 900px) {
-  .hero, .charts { grid-template-columns: 1fr; gap: 40px; }
+  .hero, .charts { grid-template-columns: 1fr; gap: 24px; }
   .hero h1 { font-size: clamp(2rem, 8vw, 3.5rem); }
   .landing ol { grid-template-columns: 1fr 1fr; }
   nav { gap: 16px; }
@@ -78,7 +100,8 @@ nav .button { padding: 10px 16px; min-height: 40px; }
   .stats div:nth-child(3) { border: 0; }
   .landing ol { grid-template-columns: 1fr; gap: 8px; }
   .example { padding: 14px; }
-  .pick svg { width: 48px; }
+  .example .pick { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .example .pick > small { max-width: none; }
   .pick { gap: 8px; padding: 12px; }
   .pick strong { font-size: 1rem; }
   td, th, .bar { font-size: .75rem; }

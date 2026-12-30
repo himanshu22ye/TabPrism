@@ -21,10 +21,10 @@
     "encoded_features": 500,
     "classes": 10
   },
-  "source_sha256": "d61730e458b7b7665ceab5c40f35ef7d9c031fa429935a27c88d3119363a3b5f",
+  "source_sha256": "8beee8778529326c4e53737475a9ca7eac5277cbfca8765a5e4f41d5fbdf2c61",
   "pilot_overhead_s": {
-    "false": 0.007128200006263796,
-    "true": 0.006156899995403364
+    "false": 0.005586800005403347,
+    "true": 0.0059557000058703125
   },
   "distance": "Euclidean after training-only standardization",
   "score": "neighbor mean",

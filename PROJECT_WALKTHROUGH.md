@@ -13,9 +13,9 @@ Suppose you have a labeled table and one second for a benchmark fold. Which clas
 5. `save` writes a temporary file and then replaces the final JSON. `completed` checks the dataset checksum, model settings, fold and measurements before skipping work. A different configuration can have its own records.
 6. [prepare_colab.py](prepare_colab.py) packages the same inputs for [Colab](notebooks/tabpfn_colab.ipynb). TabPFN uses a pretrained transformer conditioned on training examples. Predictions can involve significant computation. CUDA synchronization waits for queued GPU work before reading the clock.
 
-## Turn 720 experiments into 240 outcomes
+## Turn 1,080 experiments into 360 outcomes
 
-In [meta_features.py](meta_features.py), read `index_runs`, `summarize` and `build`. Every dataset has six candidates and each candidate needs three successful folds. Thus 40 × 6 × 3 = 720 attempts, 240 candidate outcomes and only 40 independent dataset profiles before grouping.
+In [meta_features.py](meta_features.py), read `index_runs`, `summarize` and `build`. [gpu_boost.py](gpu_boost.py) reuses the original training folds and preprocessing for three T4 variants. It checks the fitted device before accepting a score. Five CPU configurations and four GPU configurations give 40 × 9 × 3 = 1,080 folds. Aggregating three successful folds per configuration gives 360 outcomes across 40 dataset profiles.
 
 For credit-g logistic regression, the three balanced accuracies are approximately 0.638803, 0.656330 and 0.692060. Their mean is about 0.662398. For time, add fit and prediction seconds **within each fold**, then take the middle of those three totals. An incomplete result has no summary target. Averaging only easy folds could reward a failing model.
 

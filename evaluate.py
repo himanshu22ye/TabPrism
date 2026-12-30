@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from benchmark import PILOT_IDS, ROOT, checksum, cohort_ids, load_dataset
-from meta_features import MODELS, RESULTS
+from meta_features import GPU_PARAMS, MODELS, RESULTS
 from selector import BUDGETS, FEATURES, K, LIMITS, fit_selector, rank, timed_predictions
 
 SOURCE = RESULTS / "selector_dataset.parquet"
@@ -31,13 +31,17 @@ def validate(history):
     validate_groups(history)
     if not history.is_pilot.eq(history.dataset_id.isin(PILOT_IDS)).all():
         raise ValueError("Pilot flags differ from the frozen pilot IDs")
-    expected = {(i, m) for i in cohort_ids() for m in MODELS}
+    models = [*MODELS, *GPU_PARAMS] if history.model.isin(GPU_PARAMS).any() else MODELS
+    expected = {(i, m) for i in cohort_ids() for m in models}
     if len(history) != len(expected) or set(zip(history.dataset_id, history.model)) != expected:
         raise ValueError("Incomplete or duplicated Phase 4 grid")
     if history.status.eq("missing").any():
         raise ValueError("Rebuild Phase 4 with the full GPU export")
     if history.groupby("model")[["device", "hardware", "config_id"]].nunique().ne(1).any().any():
         raise ValueError("Mixed candidate configurations")
+    gpu = history.model.isin([*GPU_PARAMS, "tabpfn"])
+    if not history.device.eq(gpu.map({True: "cuda", False: "cpu"})).all():
+        raise ValueError("Wrong device for candidate")
     if history[FEATURES].isna().any().any():
         raise ValueError("Missing dataset profile values")
     if history.groupby("dataset_id")[FEATURES].nunique().ne(1).any().any():
@@ -73,7 +77,8 @@ def single_best(train, gpu, budget, pilot_overhead):
 
 def measured_predictions(selector, features, target, gpu):
     trials = [timed_predictions(selector, features, target, gpu) for _ in range(3)]
-    return sorted(trials, key=lambda trial: trial[2])[1]
+    predictions, allowed, overhead, _ = sorted(trials, key=lambda trial: trial[2])[1]
+    return predictions, allowed, overhead
 
 
 def compare(actual, predictions, allowed, overhead, budget, best, gpu):
@@ -178,6 +183,11 @@ def main():
                   validation="leave one nonpilot group out, pilots included in training")
     (RESULTS / "evaluation_config.json").write_text(json.dumps(config, indent=2))
     final = fit_selector(history)
+    comparison = history[history.available].groupby(["model", "hardware"]).agg(
+        datasets=("dataset_id", "size"), mean_score=("mean_balanced_accuracy", "mean"),
+        median_seconds=("median_total_s", "median"),
+    )
+    comparison.to_csv(RESULTS / "model_comparison.csv")
     (RESULTS / "selector.json").write_text(json.dumps(final, allow_nan=False))
     print(summary.to_string(index=False))
 

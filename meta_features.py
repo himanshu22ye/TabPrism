@@ -7,6 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pandas as pd
+from gpu_boost import GPU_PARAMS, profile as boost_profile
 
 from benchmark import (
     CHECKPOINT_SHA, PARAMS, PILOT_IDS, ROOT, RUNS, TABPFN, checksum,
@@ -17,30 +18,39 @@ RESULTS = ROOT / "results"
 MODELS = [*PARAMS, "tabpfn"]
 
 
-def meta_features(features, target):
+def describe(features, target):
     """Profile the labeled input before any candidate-specific transformation."""
     counts = features.nunique(dropna=True)
-    categorical = features.select_dtypes(exclude="number")
+    categorical = features.select_dtypes(exclude="number").columns
     shares = target.value_counts(normalize=True)
-    return dict(
+    profile = dict(
         rows=len(features),
         features=features.shape[1],
         missing_share=float(features.isna().mean().mean()),
-        categorical_share=categorical.shape[1] / features.shape[1],
+        categorical_share=len(categorical) / features.shape[1],
         cardinality_mean=float(counts.mean()),
         cardinality_median=float(counts.median()),
         cardinality_max=int(counts.max()),
-        classes=target.nunique(),
+        classes=int((shares > 0).sum()),
         minority_share=float(shares[shares > 0].min()),
     )
+    # Full-input width bounds the one-hot width of any training fold.
+    width = features.shape[1] - len(categorical) + counts.loc[categorical].sum()
+    return profile, int(width)
 
 
-def gpu_records(path):
+def meta_features(features, target):
+    return describe(features, target)[0]
+
+
+def gpu_records(path, boost=False):
     with ZipFile(path) as archive:
         info = json.loads(archive.read("pilot.json"))
         hashes = info["hashes"]
         files = ["configs/datasets.csv", "configs/main_sources.csv", "benchmark.py",
                  "data_preparation.py", "requirements-gpu.txt"]
+        if boost:
+            files.extend(["gpu_boost.py", "requirements-boost.txt"])
         for dataset_id in cohort_ids():
             files.extend([f"data/prepared/{dataset_id}.parquet", f"data/splits/{dataset_id}.csv"])
         for name in files:
@@ -107,7 +117,18 @@ def summarize(runs):
     return pd.DataFrame(outcomes)
 
 
-def build(gpu_path):
+def boost_profiles(rows):
+    if {r["model"] for r in rows} != set(GPU_PARAMS):
+        raise ValueError("Expected all three GPU boosting configurations")
+    if any(r["status"] != "success" or r.get("gpu_verified") is not True for r in rows):
+        raise ValueError("Unverified GPU training")
+    cuda = rows[0]["cuda"]
+    if not cuda:
+        raise ValueError("Missing CUDA version")
+    return {model: boost_profile(model, "Tesla T4", cuda) for model in GPU_PARAMS}
+
+
+def build(gpu_path, boost_path=None):
     ids = cohort_ids()
     manifest = pd.read_csv(ROOT / "configs/datasets.csv").set_index("dataset_id").loc[ids]
     if not manifest.index.is_unique or not manifest.checksum.is_unique:
@@ -127,6 +148,12 @@ def build(gpu_path):
         if any(row["model"] != "tabpfn" for row in gpu):
             raise ValueError("Expected only TabPFN records in GPU export")
         profiles["tabpfn"] = gpu_profile(gpu[0])
+    models = MODELS
+    if boost_path:
+        boost = gpu_records(boost_path, boost=True)
+        profiles.update(boost_profiles(boost))
+        gpu.extend(boost)
+        models = [*MODELS, *GPU_PARAMS]
     indexed = index_runs(cpu + gpu, profiles, manifest)
     datasets, attempts, audit = [], [], []
     pilot_groups = set(manifest.loc[list(PILOT_IDS), "group_id"])
@@ -143,7 +170,7 @@ def build(gpu_path):
         datasets.append(dict(dataset_id=dataset_id, group_id=record["group_id"],
                              is_pilot=record["group_id"] in pilot_groups,
                              **meta_features(features, target)))
-        for model in MODELS:
+        for model in models:
             profile = profiles.get(model, dict(device="cuda", hardware=None, config_id=None))
             for fold in range(3):
                 key = dataset_id, model, fold
@@ -165,20 +192,29 @@ def build(gpu_path):
     features = pd.DataFrame(datasets)
     summary = summarize(runs)
     selector = features.merge(summary, on="dataset_id", validate="one_to_many")
-    if len(selector) != len(ids) * len(MODELS) or selector.duplicated(["dataset_id", "model"]).any():
+    if len(selector) != len(ids) * len(models) or selector.duplicated(["dataset_id", "model"]).any():
         raise ValueError("Invalid dataset-candidate join")
+    if boost_path and not summary.available.all():
+        raise ValueError("Cannot publish an incomplete nine-candidate grid")
+    incomplete = runs.status.eq("missing").any()
+    output = RUNS / "partial" if incomplete else RESULTS
+    output.mkdir(parents=True, exist_ok=True)
     for name, table in [("runs", runs), ("meta_features", features),
                         ("split_audit", pd.DataFrame(audit)),
                         ("model_summary", summary), ("selector_dataset", selector)]:
-        table.to_parquet(RESULTS / f"{name}.parquet", index=False)
+        table.to_parquet(output / f"{name}.parquet", index=False)
+    print("Tables saved to", output)
     print(pd.crosstab(runs.model, runs.status))
     print("Available candidates:", summary.available.sum(), "of", len(summary))
-    return int(runs.status.eq("missing").any())
+    return int(incomplete)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu", type=Path, default=RESULTS / "runs/tabprism_gpu.zip")
     parser.add_argument("--partial", action="store_true", help="Audit CPU coverage before GPU export")
+    parser.add_argument("--boost", type=Path, help="Validated Phase 8 GPU boosting export")
     args = parser.parse_args()
-    raise SystemExit(build(None if args.partial else args.gpu))
+    if args.partial and args.boost:
+        parser.error("--boost requires the complete original grid")
+    raise SystemExit(build(None if args.partial else args.gpu, args.boost))
