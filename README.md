@@ -235,7 +235,7 @@ The command exits nonzero if any requested ID fails or is excluded.
   validation folds (seed 42). Train on the other two. Reruns verify file SHA-256,
   row IDs, class balance and exact agreement with regenerated assignments.
 
-### Pilot benchmark protocol
+### Phase 2 - CPU pilot
 
 Use the same prepared rows and folds for every candidate. For ID 334, keep
 only the first occurrence of each feature-label pair (432 distinct cases). Report mean balanced
@@ -244,14 +244,18 @@ Time preprocessing with fitting and validation transforms with prediction.
 Record hardware and failures. Use one CPU job and one thread per model.
 Start with Logistic Regression (max_iter=1000), Random Forest (100 trees),
 CatBoost (100 iterations), LightGBM and XGBoost (100 estimators each), seed
-42 where supported. Keep remaining defaults fixed by version. Use TabPFN
+42 where supported. Keep remaining defaults fixed by version.
+
+### Phase 3 - TabPFN pilot
+
+Use TabPFN
 only on a compatible Colab GPU with a pinned checkpoint. Mark candidates
 unsupported if their documented row, feature or class limits are exceeded.
 Verify exact limits with the chosen checkpoint before GPU runs. Freeze the
 main cohort after measuring pilot throughput.
 
 
-### Phase 4 main benchmark
+### Phase 4 - Main benchmark and meta-dataset
 
 The frozen cohort contains the five design datasets and 35 OpenML sources in
 `configs/main_sources.csv`. The source list records the original Parquet URLs,
@@ -289,17 +293,17 @@ appearing in multiple folds. Equal observations do not establish identical
 subjects. This benchmark estimates row-level generalization and may be optimistic
 on repeated patterns. The audit counts are excluded from model inputs.
 
-### Phase 8 GPU boosting
+### Phase 5 - Model selection and held-out evaluation
 
-Run `python prepare_colab.py --boost` after preparing the full cohort. Upload `tabprism_boost.zip` to My Drive and check the expected digest in [boost_colab.ipynb](notebooks/boost_colab.ipynb). On a T4, run the setup and five-dataset pilot before the full cohort. The notebook builds LightGBM for compute capability 7.5 and uses a noninteractive plotting backend. It checks all 360 folds and verifies restart before exporting.
+Run `& $py evaluate.py` to evaluate the original six configurations. For each of 34 holdouts, the selector learns the scaling of nine dataset characteristics from the training groups and finds up to five similar datasets per candidate. It estimates balanced accuracy and fold time, then ranks the options that fit the budget.
 
-Save the archive under `results/runs/` alongside the original TabPFN archive. Run `python meta_features.py --boost results/runs/boost_gpu.zip` before evaluation. Omitting `--boost` recreates the original six-candidate grid.
+The script compares recommendations with Single Best and, where GPU access is available, Always TabPFN. It writes the [evaluation summary](results/evaluation_summary.csv) and refits [selector.json](results/selector.json) on all 40 datasets. **This replaces the saved evaluation and selector.** To reproduce the current nine-configuration release directly, complete Phase 8 before running the evaluation.
 
-### Refit and evaluate the selector
+### Phase 6 - CLI, API and reproducibility
 
-After rebuilding the tables for the intended six or nine configurations, run `& $py evaluate.py` to validate the grid, run the 34 holdouts, write the evaluation CSVs and refit the selector. This replaces saved evaluation artifacts. The measured overhead can change between runs, particularly near budget boundaries. Re-run the notebook after a full rebuild to refresh the comparison CSV and plots. See [the source walkthrough](PROJECT_WALKTHROUGH.md) for a worked example.
+The [command line](#command-line) and [local API](#local-api) both use `recommend_csv` in [cli.py](cli.py). Try the same labeled CSV through both interfaces and compare the ranked choices. See the [source walkthrough](PROJECT_WALKTHROUGH.md) for a worked example.
 
-### Clean three-fold check
+#### Clean three-fold check
 
 Use a fresh short directory name on Windows. Start from the project root with the frozen credit-g inputs prepared above. This smaller environment only needs the logistic regression dependencies. The output directory is separate from the original shards.
 
@@ -313,3 +317,21 @@ Get-ChildItem data/verify6/runs/*.json | ForEach-Object { Get-Content $_ -Raw | 
 ```
 
 Reference balanced accuracies for folds 0, 1 and 2 are 0.63880342, 0.65633047 and 0.69206009. Timing depends on system load and hardware.
+
+### Phase 7 - Web application
+
+[Run the web app](#run-the-web-app) to test the React and TypeScript frontend. The workspace previews five rows locally, then sends the file, target, time budget and hardware choice to `POST /recommend` when you select **Analyze dataset**. It displays the dataset profile, model comparison and neighboring datasets behind each estimate.
+
+Use the [frontend smoke check](#frontend-smoke-check) to verify the upload, validation, results and responsive layout.
+
+### Phase 8 - GPU boosting
+
+Run `python prepare_colab.py --boost` after preparing the full cohort. Upload `tabprism_boost.zip` to My Drive and check the expected digest in [boost_colab.ipynb](notebooks/boost_colab.ipynb). On a T4, run the setup and five-dataset pilot before the full cohort. The notebook builds LightGBM for compute capability 7.5 and uses a noninteractive plotting backend. It checks all 360 folds and verifies restart before exporting.
+
+Save the archive under `results/runs/` alongside the original TabPFN archive. Run `python meta_features.py --boost results/runs/boost_gpu.zip` before evaluation. Omitting `--boost` recreates the original six-candidate grid.
+
+Run `& $py evaluate.py` again to include the GPU variants of XGBoost, CatBoost and LightGBM. The expanded benchmark covers 40 datasets × 9 configurations × 3 folds = 1,080 runs. Rerun [results.ipynb](notebooks/results.ipynb) to refresh the figures. Measured overhead can affect decisions near a budget boundary.
+
+### Phase 9 - Production deployment
+
+Follow [Deploy from GitHub](#deploy-from-github) to serve the saved selector through Docker and FastAPI on Render and publish the frontend on Vercel. Verify the [health endpoint](https://tabprism-api.onrender.com/health) and submit a demo CSV in the [live workspace](https://tabprism.vercel.app/workspace).
