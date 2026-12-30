@@ -32,6 +32,8 @@ The landing page shows a fixed Titanic example and historical benchmarks. In **W
 
 ## Deploy from GitHub
 
+The [live API documentation](https://tabprism-api.onrender.com/docs) and [health endpoint](https://tabprism-api.onrender.com/health) run on Render Free in Singapore. This service was created from the public Git URL. Deploy new commits manually from Render unless automatic deploys are configured later.
+
 The browser sends the CSV directly to FastAPI. The API reads up to 10 MiB of CSV plus one byte for the size check, and does not save uploads in the project. Multipart processing can use temporary disk space. Use public or synthetic data for demos. CORS controls browser access to responses and does not authenticate callers.
 
 1. From the repository root, run `docker build -t tabprism .` and `docker run --rm -p 8000:8000 tabprism`. Check `http://localhost:8000/health` and use the Vite dev server as above. The container uses [requirements-prod.txt](requirements-prod.txt) and the committed selector. It needs no raw datasets, training packages or GPU.
