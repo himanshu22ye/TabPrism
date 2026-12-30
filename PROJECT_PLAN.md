@@ -106,7 +106,7 @@ All phases and tasks below are planned, starting from a blank project. No implem
 
 ### Phase 0 — Project setup (start of Day 1, laptop)
 
-- [ ] Create a project folder, open it in VS Code and attach it as the primary local Codex project.
+- [x] Create a project folder, open it in VS Code and attach it as the primary local Codex project.
 - [x] Place AGENTS.md and this plan in the project root; initialize Git and create a .gitignore for datasets, virtual environments, secrets, caches and bulky artifacts.
 - [x] Activate an existing compatible Conda environment or create a dedicated one. Start with Python 3.11 if creating a new environment; verify compatibility with chosen packages.
 - [x] Install only foundational dependencies needed now. Add CPU and GPU packages in their respective benchmark phases, not all at once.
@@ -306,10 +306,11 @@ Definition: regret = measured feasible oracle balanced accuracy minus actual bal
 
 - [x] 9.1 Verify minimal serving dependencies, configurable API URL, origin handling, startup feedback and health check. Preserve local Vite proxy support.
 - [x] 9.2 Build and smoke test the non-root Docker container on a configurable port.
-- [ ] 9.3 Verify a successful GitHub Actions run with tests, frontend build and container checks.
+- [x] 9.3 Verify a successful GitHub Actions run with tests, frontend build and container checks.
 - [x] 9.4 Deploy the free Render API and verify public health and recommendation endpoints.
-- [ ] 9.5 Deploy the Vercel frontend and verify direct workspace navigation and API connectivity.
-- [ ] 9.6 Verify production mobile and desktop uploads, invalid inputs, budget handling and cold start. Document verified public links and screenshots.
+- [x] 9.5 Deploy the Vercel frontend and verify direct workspace navigation and API connectivity.
+- [x] 9.6 Verify desktop and mobile uploads, tiny-budget handling, fresh container startup and public links. Add overview and workspace screenshots.
+- [ ] 9.6 Confirm invalid input handling on the live site and wake-up after inactivity. A fresh deployment is a separate startup check.
 
 ## 8. Scheduling and scope control
 
@@ -384,9 +385,11 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-29 | 7.6 | Six Chromium viewport checks with live FastAPI, production build and 22 local Python tests passed (including three legacy tests overlapping the tracked suite). | Phase 7 complete. |
 | 2026-12-30 | 8 | Validated 360 T4 boosting folds including 45 pilot folds. Local restart checks skip all 360. Refit on 1,080 folds after 34 holdouts. | 25 tests, frontend build and four API checks passed. 154/210 selector choices met budget including abstentions in the denominator. |
 | 2026-12-30 | Review | Traced four additional one-second misses to GPU CatBoost. Reused column counts, exposed historical budget overruns and isolated partial audits. | 27 tests and production build passed. Replayed 210 unchanged selections at saved overhead. Verified Titanic at 390 and 1600 px. |
-
 | 2026-12-30 | 9.1 | 28 tests and frontend build passed. Clean Python 3.13 environment passed pip check, health and Titanic multipart requests for both hardware modes and two origins. | Docker, remote CI and live deployment verification pending. |
 | 2026-12-30 | 9.2–9.4 | Commit 71d05ac built on GitHub and deployed on Render Free in Singapore. Public health and two synthetic CSV requests returned 200. | CI smoke check exited 56. Local retry change awaits push and verification. Frontend pending. |
+| 2026-12-30 | 9.3 | [Run 52653554244](https://github.com/himanshu22ye/TabPrism/actions/runs/52653554244) passed on cd541e0 including Docker health and CSV inference. | CI verified. |
+| 2026-12-30 | 9.5 | [Live workspace](https://tabprism.vercel.app/workspace) reached Render. Titanic CPU ranked Logistic Regression first and GPU-enabled mobile ranked CatBoost first. Tiny budget abstained. | Direct workspace and landing page verified. |
+| 2026-12-30 | 9.6 | Added README screenshots from the local production build. Verified the uploaded PDF shows the live CPU result for Algerian Forest Fires. | Render logs confirmed fresh startup and HTTP 200. Invalid uploads and idle wake-up await manual confirmation. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 
