@@ -1,0 +1,27 @@
+name: TabPrism
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: docker build -t tabprism .
+      - name: Check container health and CSV inference
+        run: |
+          docker run -d --name api -e PORT=8080 -p 127.0.0.1:8080:8080 tabprism
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          printf 'x,label\n1,a\n2,b\n3,a\n4,b\n5,a\n6,b\n' > demo.csv
+          curl -fsS -F file=@demo.csv -F target=label -F budget=6 http://127.0.0.1:8080/recommend |
+            python -c 'import json, sys; assert json.load(sys.stdin)["choices"]'

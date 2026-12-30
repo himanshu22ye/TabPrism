@@ -6,14 +6,33 @@ from time import perf_counter
 
 import numpy as np
 
-from meta_features import GPU_PARAMS, MODELS, describe
-
 FEATURES = ["rows", "features", "missing_share", "categorical_share",
             "cardinality_mean", "cardinality_median", "cardinality_max",
             "classes", "minority_share"]
 K = 5
 BUDGETS = (0.1, 1.0, 6.0)
 LIMITS = dict(train_rows=10000, encoded_features=500, classes=10)
+
+
+def describe(features, target):
+    """Profile the labeled input before any candidate-specific transformation."""
+    counts = features.nunique(dropna=True)
+    categorical = features.select_dtypes(exclude="number").columns
+    shares = target.value_counts(normalize=True)
+    profile = dict(
+        rows=len(features),
+        features=features.shape[1],
+        missing_share=float(features.isna().mean().mean()),
+        categorical_share=len(categorical) / features.shape[1],
+        cardinality_mean=float(counts.mean()),
+        cardinality_median=float(counts.median()),
+        cardinality_max=int(counts.max()),
+        classes=int((shares > 0).sum()),
+        minority_share=float(shares[shares > 0].min()),
+    )
+    # Full-input width bounds the one-hot width of any training fold.
+    width = features.shape[1] - len(categorical) + counts.loc[categorical].sum()
+    return profile, int(width)
 
 
 def fit_selector(history):
@@ -40,13 +59,13 @@ def fit_selector(history):
                 profiles=((values - center) / scale).tolist(), candidates=candidates)
 
 
-def allowed_models(profile, width, gpu, limits):
-    allowed = set(MODELS) - {"tabpfn"}
-    if gpu:
-        allowed.update(GPU_PARAMS)
-    if (gpu and profile["rows"] - profile["rows"] // 3 <= limits["train_rows"]
-            and width <= limits["encoded_features"] and profile["classes"] <= limits["classes"]):
-        allowed.add("tabpfn")
+def allowed_models(profile, width, gpu, selector):
+    allowed = {name for name, config in selector["candidates"].items()
+               if gpu or config["device"] == "cpu"}
+    limits = selector["limits"]
+    if (profile["rows"] - profile["rows"] // 3 > limits["train_rows"]
+            or width > limits["encoded_features"] or profile["classes"] > limits["classes"]):
+        allowed.discard("tabpfn")
     return allowed
 
 
@@ -83,7 +102,7 @@ def rank(predictions, budget, overhead):
 def timed_predictions(selector, features, target, gpu):
     start = perf_counter()
     profile, width = describe(features, target)
-    allowed = allowed_models(profile, width, gpu, selector["limits"])
+    allowed = allowed_models(profile, width, gpu, selector)
     predictions = predict(selector, profile, allowed)
     return predictions, allowed, perf_counter() - start, profile
 

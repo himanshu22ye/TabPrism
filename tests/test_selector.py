@@ -45,7 +45,7 @@ class SelectorTests(unittest.TestCase):
                     ("xgboost", "cpu", 0.1, 0.8), ("xgboost_gpu", "cuda", 0.3, 0.9)]]
         selector = fit_selector(pd.DataFrame(rows))
         for gpu in [False, True]:
-            allowed = allowed_models(profile, 501, gpu, LIMITS)
+            allowed = allowed_models(profile, 501, gpu, selector)
             self.assertNotIn("tabpfn", allowed)
             predictions = predict(selector, profile, allowed)
             self.assertEqual(len(predictions), 2 if gpu else 1)
@@ -104,13 +104,14 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(prediction["time_s"], 5)
 
     def test_device_limits_and_overhead(self):
+        selector = dict(limits=LIMITS, candidates={"tabpfn": {"device": "cuda"}})
         profile = dict(rows=15000, classes=10)
-        self.assertIn("tabpfn", allowed_models(profile, 500, True, LIMITS))
+        self.assertIn("tabpfn", allowed_models(profile, 500, True, selector))
         for width, gpu in [(501, True), (500, False)]:
-            self.assertNotIn("tabpfn", allowed_models(profile, width, gpu, LIMITS))
+            self.assertNotIn("tabpfn", allowed_models(profile, width, gpu, selector))
         for key in ("rows", "classes"):
             larger = {**profile, key: profile[key]+1}
-            self.assertNotIn("tabpfn", allowed_models(larger, 500, True, LIMITS))
+            self.assertNotIn("tabpfn", allowed_models(larger, 500, True, selector))
         self.assertTrue(rank([], 1, 0)[1])
         self.assertFalse(rank([dict(time_s=0.99)], 1, 0.02)[0])
         self.assertEqual(len(rank([dict(time_s=0.1)] * 5, 1, 0)[0]), 3)

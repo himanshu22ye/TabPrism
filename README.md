@@ -30,6 +30,17 @@ The landing page shows a fixed Titanic example and historical benchmarks. In **W
 
 **Analyze dataset** sends the full file to `POST /recommend`. Review the ranked estimates, switch between accuracy and runtime, and expand **Why this recommendation?** for benchmark hardware and similar datasets. The dataset overview remains available when no model fits.
 
+## Deploy from GitHub
+
+The browser sends the CSV directly to FastAPI. The API reads up to 10 MiB of CSV plus one byte for the size check, and does not save uploads in the project. Multipart processing can use temporary disk space. Use public or synthetic data for demos. CORS controls browser access to responses and does not authenticate callers.
+
+1. From the repository root, run `docker build -t tabprism .` and `docker run --rm -p 8000:8000 tabprism`. Check `http://localhost:8000/health` and use the Vite dev server as above. The container uses [requirements-prod.txt](requirements-prod.txt) and the committed selector. It needs no raw datasets, training packages or GPU.
+2. On Render, use [render.yaml](render.yaml) to create a free Docker web service. Set `FRONTEND_ORIGIN` to the exact production frontend origin including HTTPS. Update it once the final Vercel address is known. Verify `GET /health` returns `{"status":"ok"}`.
+3. On Vercel, import the same repository using the **repository root** and Other preset. [vercel.json](vercel.json) runs the frontend build and serves `frontend/dist`. The build reads two CSVs under `results/`. Set `VITE_API_URL` to the Render HTTPS origin and redeploy after changes. Leave it empty during local development.
+4. Refresh `/workspace` directly, upload the Titanic demo, select `survived` and compare CPU and CPU + GPU with a six-second budget. Also check invalid input, a tiny budget, and mobile layout. The first request after inactivity can take longer.
+
+[GitHub Actions](.github/workflows/ci.yml) runs the tests, frontend build, Docker build and a real multipart request on pushes and pull requests.
+
 ### Frontend smoke check
 
 - Run `npm.cmd run build` in `frontend` to type-check and build the site.

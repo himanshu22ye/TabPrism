@@ -7,6 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pandas as pd
+from selector import describe
 from gpu_boost import GPU_PARAMS, profile as boost_profile
 
 from benchmark import (
@@ -16,27 +17,6 @@ from benchmark import (
 
 RESULTS = ROOT / "results"
 MODELS = [*PARAMS, "tabpfn"]
-
-
-def describe(features, target):
-    """Profile the labeled input before any candidate-specific transformation."""
-    counts = features.nunique(dropna=True)
-    categorical = features.select_dtypes(exclude="number").columns
-    shares = target.value_counts(normalize=True)
-    profile = dict(
-        rows=len(features),
-        features=features.shape[1],
-        missing_share=float(features.isna().mean().mean()),
-        categorical_share=len(categorical) / features.shape[1],
-        cardinality_mean=float(counts.mean()),
-        cardinality_median=float(counts.median()),
-        cardinality_max=int(counts.max()),
-        classes=int((shares > 0).sum()),
-        minority_share=float(shares[shares > 0].min()),
-    )
-    # Full-input width bounds the one-hot width of any training fold.
-    width = features.shape[1] - len(categorical) + counts.loc[categorical].sum()
-    return profile, int(width)
 
 
 def meta_features(features, target):

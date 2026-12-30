@@ -4,6 +4,8 @@ import { percent } from "./ModelBar";
 import Recommendations, { type Choice } from "./Recommendations";
 import "./workspace.css";
 
+const api = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 async function previewCsv(file: File) {
   if (!/\.csv$/i.test(file.name)) throw Error("Choose a .csv file.");
   if (file.size > 10 * 1024 * 1024) throw Error("The file exceeds 10 MiB.");
@@ -71,7 +73,7 @@ export default function Workspace() {
   return (
     <main className="container workspace">
       <h1>Analysis workspace</h1>
-      <p>Preview a CSV locally. Selecting Analyze dataset sends the full file and settings to the TabPrism API.</p>
+      <p>Preview a CSV locally. Selecting Analyze dataset sends the full file and settings to the TabPrism API. Use non-sensitive data only.</p>
       <div className="layout">
         <aside aria-label="Configuration">
           <div className="panel-title">
@@ -173,7 +175,7 @@ function Analysis({ file, target, budget, gpu }: Settings) {
     setError("");
     setResult(undefined);
     try {
-      const response = await fetch("/recommend", { method: "POST", body: form });
+      const response = await fetch(api + "/recommend", { method: "POST", body: form });
       if (response.status === 422) {
         const { detail } = await response.json();
         setError(typeof detail === "string" ? detail : "Check the file, target and budget.");
@@ -187,7 +189,7 @@ function Analysis({ file, target, budget, gpu }: Settings) {
       }
       setResult(data);
     } catch {
-      setError("Analysis failed. Check that FastAPI is running on port 8000 and try again.");
+      setError("Analysis failed. The server may be starting up. Please try again shortly.");
     } finally {
       setBusy(false);
     }
@@ -198,6 +200,7 @@ function Analysis({ file, target, budget, gpu }: Settings) {
       <button className="button" disabled={busy} aria-busy={busy} onClick={analyze}>
         {busy ? "Analyzing…" : "Analyze dataset"}
       </button>
+      {busy && api && <p role="status">The first request may take a minute while the server starts.</p>}
       {error && <p role="alert">{error}</p>}
       {result && <>
         {result.choices.length > 0

@@ -302,6 +302,15 @@ Definition: regret = measured feasible oracle balanced accuracy minus actual bal
 - [x] Verify all 45 pilot folds on a T4, then all 360 GPU folds including the pilot. Confirm a restart preserves completed records.
 - [x] Validate the combined 1,080 records, rerun held-out evaluation and verify CPU-only and GPU recommendations.
 
+### Phase 9 - Production deployment
+
+- [x] 9.1 Verify minimal serving dependencies, configurable API URL, origin handling, startup feedback and health check. Preserve local Vite proxy support.
+- [ ] 9.2 Build and smoke test the non-root Docker container on a configurable port.
+- [ ] 9.3 Verify a successful GitHub Actions run with tests, frontend build and container checks.
+- [ ] 9.4 Deploy the free Render API and verify public health and recommendation endpoints.
+- [ ] 9.5 Deploy the Vercel frontend and verify direct workspace navigation and API connectivity.
+- [ ] 9.6 Verify production mobile and desktop uploads, invalid inputs, budget handling and cold start. Document verified public links and screenshots.
+
 ## 8. Scheduling and scope control
 
 | Days | Milestone | Gate |
@@ -375,6 +384,8 @@ Use this sequence as the dependency order. Do not advance to a later phase befor
 | 2026-12-29 | 7.6 | Six Chromium viewport checks with live FastAPI, production build and 22 local Python tests passed (including three legacy tests overlapping the tracked suite). | Phase 7 complete. |
 | 2026-12-30 | 8 | Validated 360 T4 boosting folds including 45 pilot folds. Local restart checks skip all 360. Refit on 1,080 folds after 34 holdouts. | 25 tests, frontend build and four API checks passed. 154/210 selector choices met budget including abstentions in the denominator. |
 | 2026-12-30 | Review | Traced four additional one-second misses to GPU CatBoost. Reused column counts, exposed historical budget overruns and isolated partial audits. | 27 tests and production build passed. Replayed 210 unchanged selections at saved overhead. Verified Titanic at 390 and 1600 px. |
+
+| 2026-12-30 | 9.1 | 28 tests and frontend build passed. Clean Python 3.13 environment passed pip check, health and Titanic multipart requests for both hardware modes and two origins. | Docker, remote CI and live deployment verification pending. |
 
 Update this table only after performing actual work. Keep entries concise; a separate PROGRESS.md is not needed.
 

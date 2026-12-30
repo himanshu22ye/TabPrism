@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: tabprism-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: FRONTEND_ORIGIN
+        sync: false

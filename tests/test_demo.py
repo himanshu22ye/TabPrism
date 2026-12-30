@@ -11,6 +11,10 @@ CSV = b"x,color,label\n1,a,0\n2,b,1\n3,a,0\n4,b,1\n5,b,1\n6,a,0\n"
 
 
 class DemoTests(unittest.TestCase):
+    def test_health(self):
+        with TestClient(app) as client:
+            self.assertEqual(client.get("/health").json(), {"status": "ok"})
+
     def test_invalid_input(self):
         for content in [b"", b"\xff", b"x,label,label\n", b"x,label\n1,2,3\n",
                         CSV.replace(b"1,a,0", b"1,a, "), CSV.replace(b",1\n", b",0\n"),
